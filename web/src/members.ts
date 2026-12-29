@@ -5,13 +5,20 @@ import type { MemberRecord } from './screens/members/record.ts';
 // The members, sections and instruments of the band, as the API answers them
 // (api/src/Members/Members.php, api/src/Sections/Sections.php).
 
-export type MemberStatus = 'INVITED' | 'ACTIVE' | 'POWER_MEMBER' | 'LEFT';
+export type MemberStatus = 'INVITED' | 'ACTIVE' | 'POWER_MEMBER' | 'GUEST' | 'LEFT';
+
+/** The current members of the band: the signed-in ones, guests included. */
+export function isCurrent(member: { status: MemberStatus }): boolean {
+  return member.status !== 'INVITED' && member.status !== 'LEFT';
+}
 
 export type Member = MemberRecord & {
   id: number;
   status: MemberStatus;
   photoUrl: string | null;
   roles: string[];
+  /** For who manages members only: the invitation was made for a guest (1.2.0). */
+  isGuestOnArrival?: boolean;
   /** For who manages members only: whether a password link is waiting, and until when (UTC). */
   hasPendingPasswordLink?: boolean;
   passwordLinkExpiresAt?: string | null;

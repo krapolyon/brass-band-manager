@@ -1,4 +1,19 @@
 {
+  "1.2.0": {
+    "The home screen was reviewed: the alert leads to the gigs that wait for your answer, the three next gigs come first, and the latest songs are those being learned and the last three to enter the repertoire.": "L’accueil a été revu : l’alerte mène aux plans qui attendent ta réponse, les trois prochains plans passent en premier, et les derniers morceaux sont ceux en montage et les trois derniers entrés au répertoire.",
+    "In the list of gigs, a gig that waits for your answer is answered from its card, without opening it.": "Dans la liste des plans, on répond directement sous la carte d’un plan sans réponse, sans avoir à l’ouvrir.",
+    "In the list of gigs, “Annulés” and “Passés” each show their gigs alone, one filter at a time; the past gigs are the ones that took place, the latest first.": "Dans la liste des plans, « Annulés » et « Passés » montrent chacun leurs plans seuls, un filtre à la fois ; les plans passés sont ceux qui ont eu lieu, du plus récent au plus ancien.",
+    "Who comes shows in full on every gig: confirmed, in progress, and past (“Qui est venu”).": "« Qui vient » s’affiche en entier sur tous les plans : validés, en cours, et passés (« Qui est venu »).",
+    "A comment of 140 characters can be left with an answer to a gig, for each slot. The whole band reads it, and nobody is notified.": "On peut laisser un commentaire de 140 caractères avec sa réponse à un plan, pour chaque créneau. Toute la fanfare le lit, et personne n’est notifié.",
+    "The slots of a gig are put in order by dragging them, or with Alt and the arrow keys.": "Les créneaux d’un plan se rangent en les faisant glisser, ou avec Alt et les flèches du clavier.",
+    "An overview of the gigs to come (“Vue d’ensemble”), for those who manage gigs: where each one stands, with “Valider” and “Relancer” on the spot.": "Une « Vue d’ensemble » des plans à venir, pour qui gère les plans : où en est chacun, avec « Valider » et « Relancer » sur place.",
+    "A role “Bureau”, for the board of the band: it manages gigs.": "Un rôle « Bureau » : il permet de gérer les plans.",
+    "A status “Guest”, for who comes now and then: no reminder, out of the directory and of who comes by default, no rating of songs. Someone can be invited as a guest.": "Un statut « Guest », pour qui vient de temps en temps : aucun rappel, hors du trombi et des présences par défaut, pas de notes sur les morceaux. On peut inviter directement en guest.",
+    "A song in progress can be added to a setlist, marked as such in the list of songs. The generator never proposes one.": "Un morceau en montage peut être ajouté à une setlist ; la liste des morceaux le signale. Le générateur n’en propose jamais.",
+    "In the MIDI player, a section of several instruments no longer covers the others: its tracks share their volume.": "Dans le lecteur MIDI, un pupitre de plusieurs instruments ne couvre plus les autres : ses pistes se partagent le volume.",
+    "The Live mode follows the light or dark appearance you chose, to be read in the sun.": "Le mode live suit l’apparence claire ou sombre que tu as choisie, pour se lire en plein soleil.",
+    "Emojis made of several (a profession, a family) are no longer cut in two when saved.": "Les emojis composés (un métier, une famille) ne sont plus coupés en deux à l’enregistrement."
+  },
   "1.1.0": {
     "From a song, “Toutes les partitions” downloads every part in one .zip.": "Depuis un morceau, « Toutes les partitions » télécharge toutes les partitions dans un seul .zip.",
     "Fixed the wrong key of a MuseScore file edited by a script (e.g. “8 bit”).": "Correction de la tonalité erronée dans le cas d'un MuseScore modifié par un script (ex. « 8 bit »).",

@@ -43,6 +43,7 @@ use BrassBand\Band\UpdateGigRemindersAction;
 use BrassBand\Discord\Discord;
 use BrassBand\Gigs\AnswerAction;
 use BrassBand\Gigs\ChangeGigStatusAction;
+use BrassBand\Gigs\CommentAction;
 use BrassBand\Gigs\CostumePictures;
 use BrassBand\Gigs\Geocoder;
 use BrassBand\Gigs\Costumes;
@@ -54,6 +55,7 @@ use BrassBand\Gigs\GigPush;
 use BrassBand\Gigs\Gigs;
 use BrassBand\Gigs\ListCostumesAction;
 use BrassBand\Gigs\ListGigsAction;
+use BrassBand\Gigs\OverviewAction;
 use BrassBand\Gigs\RemindGigAction;
 use BrassBand\Gigs\Reminders;
 use BrassBand\Gigs\RequireAnswerer;
@@ -326,6 +328,7 @@ return function (App $app, Connection $database, array $config): void {
         $group->get('/api/gigs/{id:[0-9]+}/discord', new GigDiscordMessagesAction($database, $gigs, $discord));
         // One's own answer for a slot: the address names no member.
         $group->put('/api/gigs/{id:[0-9]+}/slots/{slotId:[0-9]+}/answer', new AnswerAction($database, $gigs, $gigPush, forAnother: false));
+        $group->put('/api/gigs/{id:[0-9]+}/slots/{slotId:[0-9]+}/answer/comment', new CommentAction($database, $gigs, forAnother: false));
         $group->get('/api/setlists/{id:[0-9]+}', new ShowSetlistAction($gigs, $setlists));
         $group->get('/api/costumes', new ListCostumesAction($costumes));
         $group->get('/api/costumes/{id:[0-9]+}/picture', new ShowCostumePictureAction($costumePictures));
@@ -353,6 +356,8 @@ return function (App $app, Connection $database, array $config): void {
         // The answer of a member who told them; also noted by the member they
         // designated to answer for them (1.1.0).
         $group->put('/api/gigs/{id:[0-9]+}/slots/{slotId:[0-9]+}/answers/{memberId:[0-9]+}', new AnswerAction($database, $gigs, $gigPush, forAnother: true))
+            ->add(new RequireAnswerer($gigs));
+        $group->put('/api/gigs/{id:[0-9]+}/slots/{slotId:[0-9]+}/answers/{memberId:[0-9]+}/comment', new CommentAction($database, $gigs, forAnother: true))
             ->add(new RequireAnswerer($gigs));
 
         // ---------------------------------------------------------------
@@ -433,6 +438,7 @@ return function (App $app, Connection $database, array $config): void {
         // Creating a gig and deleting a draft are for who manages gigs: an
         // organiser edits the gig they were given, nothing more.
         $manageGigs = new RequirePermission(Permission::MANAGE_GIGS);
+        $group->get('/api/gigs/overview', new OverviewAction($gigs))->add($manageGigs);
         $group->post('/api/gigs', new SaveGigAction($database, $gigs, $geocoder))->add($manageGigs);
         $group->delete('/api/gigs/{id:[0-9]+}', new DeleteGigAction($database, $gigs))->add($manageGigs);
 

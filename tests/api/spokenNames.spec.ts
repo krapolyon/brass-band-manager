@@ -55,6 +55,27 @@ test.describe('learning by dictating', () => {
     ]);
   });
 
+  test('a song in progress is dictated too, an abandoned one is not (1.2.0, #86)', async ({
+    playwright,
+  }) => {
+    const sissi = await deviceOf(playwright, email('Sissi'));
+    const vesoul = addSong('Vesoul', 'IN_PROGRESS');
+    const old = addSong('Vieux truc', 'ABANDONED');
+
+    const learned = await sissi.post(`/api/songs/${vesoul}/spokenNames/learned`, {
+      data: { phrase: 'veux zoo' },
+    });
+    expect(learned.status()).toBe(200);
+    const refused = await sissi.post(`/api/songs/${old}/spokenNames/learned`, {
+      data: { phrase: 'vieux machin' },
+    });
+    expect(refused.status()).toBe(409);
+    expect(await refused.json()).toMatchObject({ error: 'songNotPlayed' });
+    expect(await (await sissi.get('/api/spokenNames')).json()).toEqual([
+      { songId: vesoul, phrases: ['veux zoo'] },
+    ]);
+  });
+
   test('one phrase names one song: learned for another, it moves', async ({ playwright }) => {
     const sissi = await deviceOf(playwright, email('Sissi'));
     const crazy = addSong('Crazy');

@@ -63,7 +63,12 @@ final class UpdateMemberAction
                     Members::mustCover($me, $target);
                 }
 
-                $this->database->update('member', [...$this->record->stored($values), 'updatedByMemberId' => $me->id], ['id' => $target['id']]);
+                // Who they arrive as is chosen while they are invited (1.2.0), and
+                // reached by who manages members only: an invited member is not signed in.
+                $arrival = $target['status'] === 'INVITED' && $input->isGuestOnArrival !== null
+                    ? ['isGuestOnArrival' => (int) $input->isGuestOnArrival]
+                    : [];
+                $this->database->update('member', [...$this->record->stored($values), ...$arrival, 'updatedByMemberId' => $me->id], ['id' => $target['id']]);
 
                 if ($target['status'] !== 'INVITED' || $values['email'] === $target['email']) {
                     return null;

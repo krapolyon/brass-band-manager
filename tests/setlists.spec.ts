@@ -318,7 +318,7 @@ test.describe('writing a setlist', () => {
     await picker.getByLabel('Chercher').fill('bohemian');
     await expect(
       picker.getByText(
-        'Aucun morceau ne s’appelle « bohemian ». La liste ne contient que les morceaux au répertoire et les temporaires.',
+        'Aucun morceau ne s’appelle « bohemian ». La liste contient les morceaux au répertoire, en montage ou temporaires.',
       ),
     ).toBeVisible();
     await picker.getByLabel('Chercher').fill('tox');
@@ -332,6 +332,27 @@ test.describe('writing a setlist', () => {
     expect(
       sql(`SELECT COUNT(*) FROM setlistSong WHERE setlistId = ${second} AND songId <> ${getLucky}`),
     ).toBe('4');
+  });
+
+  test('a song in progress is offered in the list, marked, and saved in the setlist (1.2.0, #86)', async ({
+    page,
+  }) => {
+    const { gigId, slotIds } = confirmed();
+    const setlist = addSetlist(gigId, slotIds[0] as number, [addSong('Rasputin')]);
+    const freed = addSong('Freed', 'IN_PROGRESS');
+    await asMember(page, 'Sissi');
+    await page.goto(`/gigs/${gigId}/setlists/${setlist}`);
+    await page.getByRole('button', { name: 'Tous les morceaux' }).click();
+    const picker = page.getByRole('dialog', { name: 'Tous les morceaux' });
+    const songs = picker.getByRole('listitem');
+    await expect(songs).toHaveCount(2);
+    await expect(songs.nth(0)).toContainText('Montage en cours');
+    await expect(songs.nth(1)).not.toContainText('Montage en cours');
+    await songs.nth(0).getByRole('button').click();
+    await picker.getByRole('button', { name: 'Fermer' }).click();
+    await page.getByRole('button', { name: 'Enregistrer la setlist' }).click();
+    await expect(page).toHaveURL(`/gigs/${gigId}`);
+    expect(sql(`SELECT COUNT(*) FROM setlistSong WHERE songId = ${freed}`)).toBe('1');
   });
 
   test('the list filters the songs not played in this gig and by mood, all off when it opens (#52)', async ({
@@ -564,6 +585,8 @@ test.describe('the length of a setlist and the generator (0.3.0, #25; 0.3.1, #47
     for (const name of ['Bonfire', 'Canned Heat', 'Valerie']) songWith(name, ['START'], 220);
     songWith('Crazy', ['MIDDLE'], 240);
     for (const name of ['Toxic', 'Biffy', 'Uptown Funk']) songWith(name, ['END'], 200);
+    // In progress: never proposed, though a setlist can hold it (1.2.0, #86).
+    addSong('Vesoul', 'IN_PROGRESS');
     // New in the repertoire: offered only when asked.
     songWith('Freed', middle, 250, `, inRepertoireOn = '${new Date().toISOString().slice(0, 10)}'`);
     await asMember(page, 'Sissi');
@@ -607,6 +630,7 @@ test.describe('the length of a setlist and the generator (0.3.0, #25; 0.3.1, #47
     expect(names[3]).toBe('Crazy');
     expect(names.slice(4).sort()).toEqual(['Biffy', 'Toxic', 'Uptown Funk']);
     await expect(rows.filter({ hasText: 'Freed' })).toHaveCount(0);
+    await expect(rows.filter({ hasText: 'Vesoul' })).toHaveCount(0);
     // No message: the length line says what was proposed. 3 × 3:40 + 4:00 +
     // 3 × 3:20 + 6 × 0:30 = 28 min.
     await expect(page.getByText('7 morceaux · ≈ 28 min')).toBeVisible();

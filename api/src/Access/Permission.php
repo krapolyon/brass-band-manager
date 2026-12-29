@@ -42,7 +42,7 @@ enum Permission: string
             self::MANAGE_SECTIONS => [],
             self::MANAGE_BAND => [],
             self::MANAGE_SONGS => [Role::SONG_MANAGER],
-            self::MANAGE_GIGS => [Role::GIG_MANAGER],
+            self::MANAGE_GIGS => [Role::GIG_MANAGER, Role::BOARD],
             self::MANAGE_COSTUMES => [],
             self::MANAGE_SETLISTS => [Role::SETLIST_MANAGER],
             self::MANAGE_QUOTES => [Role::QUOTE_MANAGER],

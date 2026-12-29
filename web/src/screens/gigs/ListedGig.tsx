@@ -11,16 +11,16 @@ type Props = {
   sections: Section[] | undefined;
   language: string;
   selected?: boolean;
-  /** What the home screen adds to the card: its own link, the line "Nouveau", the answers. */
-  home?: Pick<
+  /** What the screen adds to the card: its own link, the line "Nouveau", the answers. */
+  card?: Pick<
     ComponentProps<typeof GigCard>,
-    'to' | 'showNew' | 'newLabel' | 'newText' | 'showAnswers' | 'answers'
+    'to' | 'current' | 'showNew' | 'newLabel' | 'newText' | 'showAnswers' | 'answers'
   >;
 };
 
 // A gig as its card in a list, in the list of gigs and on the home screen:
 // what the card says is decided here.
-export function ListedGig({ gig, sections, language, selected = false, home }: Props) {
+export function ListedGig({ gig, sections, language, selected = false, card }: Props) {
   const { t } = useTranslation();
   const moment = momentOf(gig);
   const place = shortPlace(gig);
@@ -73,7 +73,7 @@ export function ListedGig({ gig, sections, language, selected = false, home }: P
       playable={playable}
       playableText={playableText}
       state={selected ? 'selected' : 'default'}
-      {...home}
+      {...card}
     >
       <StatusChip gig={gig} />
       <OwnAnswerChip gig={gig} />

@@ -37,7 +37,7 @@ export async function install(request: APIRequestContext) {
 
 type NewMember = {
   nickname: string;
-  status?: 'INVITED' | 'ACTIVE' | 'POWER_MEMBER' | 'LEFT';
+  status?: 'INVITED' | 'ACTIVE' | 'POWER_MEMBER' | 'GUEST' | 'LEFT';
   roles?: string[];
 };
 

@@ -293,6 +293,12 @@
       "label": "Instrument",
       "placeholder": "Choisir un instrument"
     },
+    "arrival": {
+      "label": "Arrive comme",
+      "MEMBER": "Fanfaron",
+      "GUEST": "Guest",
+      "hint": "Un guest vient de temps en temps : aucun rappel, hors du trombi tant qu’on ne l’y cherche pas."
+    },
     "email": {
       "label": "Adresse email",
       "hint": {
@@ -369,6 +375,7 @@
       "INVITED": "Invité.e",
       "ACTIVE": "Actif.ve",
       "POWER_MEMBER": "Power member",
+      "GUEST": "Guest",
       "LEFT": "Parti.e",
       "EXPIRED": "Invitation expirée"
     },
@@ -409,19 +416,27 @@
       "count_other": "{{count}} plans attendent ta réponse",
       "new_one": "Dont 1 nouveau.",
       "new_other": "Dont {{count}} nouveaux.",
-      "filter": "N’afficher que ceux-là"
+      "see_one": "Voir ce plan",
+      "see_other": "Voir ces plans"
     },
     "gigs": {
       "title": "Plans à venir",
-      "titleFiltered": "Plans à répondre"
+      "more_one": "Voir l’autre plan",
+      "more_other": "Voir les {{count}} autres plans"
     },
     "hero": {
       "today": "Aujourd’hui",
       "meetingIn": "RDV {{when}}"
     },
     "latestSongs": {
-      "title": "Derniers morceaux au répertoire",
-      "close": "Fermer"
+      "title": "Derniers morceaux",
+      "inProgress": "En montage",
+      "new": "Nouveaux au répertoire"
+    },
+    "waiting": {
+      "title": "Plans sans réponse",
+      "count_one": "{{count}} plan",
+      "count_other": "{{count}} plans"
     }
   },
   "gig": {
@@ -437,12 +452,17 @@
     "mySection_other": "Ton pupitre, {{section}} : {{count}} fanfarons, toi compris.",
     "filterMySection": "Mon pupitre",
     "filterPowerMembers": "Power members",
+    "filterGuests": "Guests",
     "manage": "Gérer",
     "call": "Appeler",
     "write": "Écrire",
     "goThere": "Y aller",
     "allWithPointer_one": "1 fanfaron. Clique sur une tête pour l’appeler, lui écrire ou passer la voir.",
-    "allWithPointer_other": "{{count}} fanfarons, de A à Z. Clique sur une tête pour l’appeler, lui écrire ou passer la voir."
+    "allWithPointer_other": "{{count}} fanfarons, de A à Z. Clique sur une tête pour l’appeler, lui écrire ou passer la voir.",
+    "withGuests_one": "1 fanfaron, guests compris.",
+    "withGuests_other": "{{count}} fanfarons, guests compris.",
+    "withBoth_one": "1 fanfaron, power members et guests compris.",
+    "withBoth_other": "{{count}} fanfarons, power members et guests compris."
   },
   "theme": {
     "brass": "Laiton",
@@ -614,17 +634,21 @@
     "count": {
       "members_one": "1 fanfaron",
       "members_other": "{{count}} fanfarons",
-      "powerMembers_one": ", dont 1 power member",
-      "powerMembers_other": ", dont {{count}} power members",
+      "powerMembers_one": "1 power member",
+      "powerMembers_other": "{{count}} power members",
       "invited_one": "1 invitation en attente",
       "invited_other": "{{count}} invitations en attente",
       "former_one": "1 départ",
-      "former_other": "{{count}} départs"
+      "former_other": "{{count}} départs",
+      "guests_one": "1 guest",
+      "guests_other": "{{count}} guests",
+      "among": ", dont {{among}}"
     },
     "filter": {
       "label": "Qui afficher",
       "all": "Tous",
       "powerMembers": "Power members",
+      "guests": "Guests",
       "invited": "Invités"
     },
     "showFormer": "Afficher les départs",
@@ -636,6 +660,10 @@
       "powerMembers": {
         "title": "Pas de power member pour l’instant.",
         "text": "Tout le monde joue à fond. Tu peux passer quelqu’un en power member depuis sa fiche."
+      },
+      "guests": {
+        "title": "Pas de guest pour l’instant.",
+        "text": "Tu peux inviter quelqu’un en guest, ou passer un fanfaron en guest depuis sa fiche."
       },
       "invited": {
         "title": "Pas d’invitation en attente.",
@@ -651,6 +679,7 @@
     "status": {
       "ACTIVE": "Joue régulièrement, reçoit les rappels pour les plans",
       "POWER_MEMBER": "Joue moins souvent, ne reçoit pas les rappels",
+      "GUEST": "Vient de temps en temps : aucun rappel, hors du trombi et des présences par défaut",
       "INVITED": "Le lien d’invitation marche jusqu’au {{date}}",
       "INVITED_SENT": "Invitation envoyée le {{sent}}. Le lien marche jusqu’au {{date}}",
       "EXPIRED": "Le lien d’invitation ne marche plus : crée-en un nouveau",
@@ -675,7 +704,11 @@
       "cancelInvitation": "Annuler l’invitation",
       "cancelInvitationDetail": "Supprime cette fiche : rien d’autre n’en dépend",
       "bringBack": "Faire revenir {{nickname}}",
-      "bringBackDetail": "Crée une nouvelle invitation : l’ancien mot de passe ne sert plus"
+      "bringBackDetail": "Crée une nouvelle invitation : l’ancien mot de passe ne sert plus",
+      "guestToActive": "Passer en actif",
+      "guestToActiveDetail": "Joue régulièrement : reçoit les rappels pour les plans",
+      "toGuest": "Passer en guest",
+      "toGuestDetail": "Vient de temps en temps : aucun rappel, hors du trombi"
     },
     "roles": {
       "ADMIN": {
@@ -694,6 +727,10 @@
         "label": "Gère les plans",
         "detail": "Crée, modifie, annule"
       },
+      "BOARD": {
+        "label": "Bureau",
+        "detail": "Voit, valide et relance tous les plans"
+      },
       "SETLIST_MANAGER": {
         "label": "Gère les setlists",
         "detail": "Écrit, modifie, lance le direct"
@@ -709,6 +746,10 @@
       "emailedRecently": "Une invitation vient de partir. Attends 5 minutes avant de la renvoyer.",
       "emailChanged": "L’ancien lien d’invitation ne marche plus. Copie un nouveau lien et envoie-le à {{email}}.",
       "secondaryInstrumentHint": "Facultatif. Un second instrument, pour venir à un plan dans un autre pupitre."
+    },
+    "becomeGuest": {
+      "title": "Passer {{nickname}} en guest ?",
+      "text": "Ses notes sur les morceaux seront effacées."
     },
     "leave": {
       "title": "Noter le départ de {{nickname}} ?",
@@ -1706,8 +1747,8 @@
           "add_zero": "Ajouter {{name}}",
           "addAgain_one": "Ajouter encore {{name}}, déjà dans cette setlist",
           "addAgain_other": "Ajouter encore {{name}}, déjà dans cette setlist, joué {{count}} fois sur ce plan",
-          "nothing": "Aucun morceau ne s’appelle « {{search}} ». La liste ne contient que les morceaux au répertoire et les temporaires.",
-          "empty": "La liste ne contient que les morceaux au répertoire et les temporaires.",
+          "nothing": "Aucun morceau ne s’appelle « {{search}} ». La liste contient les morceaux au répertoire, en montage ou temporaires.",
+          "empty": "La liste contient les morceaux au répertoire, en montage ou temporaires.",
           "filters": "Filtres",
           "unplayed": "Pas joués",
           "nothingFiltered": "Aucun morceau avec ces filtres. Retire-en un pour en voir plus."
@@ -1819,7 +1860,15 @@
       "emptyManager": "Quelqu’un a appelé ? Note le plan ici, même s’il n’est pas encore sûr : il restera en brouillon.",
       "emptyAdd": "Ajouter un plan",
       "error": "Impossible de charger les plans. Vérifie ta connexion, puis réessaie.",
-      "retry": "Réessayer"
+      "retry": "Réessayer",
+      "past_zero": "Aucun plan passé.",
+      "past_one": "1 plan passé.",
+      "past_other": "{{count}} plans passés, du plus récent au plus ancien.",
+      "cancelled_zero": "Aucun plan annulé.",
+      "cancelled_one": "1 plan annulé.",
+      "cancelled_other": "{{count}} plans annulés, du plus récent au plus ancien.",
+      "pastEmpty": "Pas encore de plan passé. Les plans joués se rangent ici.",
+      "cancelledEmpty": "Aucun plan annulé, et c’est tant mieux."
     },
     "card": {
       "slots": "{{place}} · {{count}} présences",
@@ -1877,13 +1926,6 @@
       "reopen": "Rouvrir le plan",
       "past": "Ce plan est passé : les réponses ne bougent plus.",
       "whoCame": "Qui est venu",
-      "whoCameAll_one": "{{count}} fanfaron, tous les pupitres.",
-      "whoCameAll_other": "{{count}} fanfarons, tous les pupitres.",
-      "whoCame_zero": "Personne n’avait dit oui.",
-      "whoCame_one": "{{count}} fanfaron.",
-      "whoCame_other": "{{count}} fanfarons.",
-      "yourAnswerWas": "Ta réponse : {{answer}}.",
-      "youDidNotAnswer": "Tu n’avais pas répondu.",
       "notPlayableAnymore": "Le plan est validé, mais il n’est plus jouable : il manque {{sections}}.",
       "edit": "Modifier le plan",
       "changeStatus": "Changer le statut",
@@ -1891,7 +1933,8 @@
       "deleteDetail": "Seulement un brouillon sans réponse",
       "manage": "Gérer le plan",
       "discordText": "Ce que la fanfare se dit sur ce plan est dans son salon Discord.",
-      "discordTagged": "Les messages du salon Discord qui taguent l’app."
+      "discordTagged": "Les messages du salon Discord qui taguent l’app.",
+      "whoCameFor": "Qui est venu · {{slot}}"
     },
     "whoComes": {
       "pending_one": "1 n’a pas répondu",
@@ -1931,9 +1974,14 @@
       "noteAnswer": "Noter la réponse de {{nickname}}, {{answer}}",
       "slots": "Présence",
       "detailSubtitleManager": "{{gig}}, {{date}}. Touche un fanfaron pour noter sa réponse.",
-      "powerMembers": "Power members",
-      "powerMembersCount": "· {{count}}",
-      "powerMembersHint": "Personne ne les attend : touche l’un d’eux pour noter sa réponse."
+      "nobody": "Personne",
+      "notWaitedFor": {
+        "powerMembers": "Power members",
+        "guests": "Guests",
+        "both": "Power members et guests",
+        "count": "· {{count}}",
+        "hint": "Personne ne les attend : touche l’un d’eux pour noter sa réponse."
+      }
     },
     "statusPanel": {
       "title": "Statut du plan",
@@ -1998,10 +2046,9 @@
       "coordinatesHint": "Pour un lieu difficile à trouver : colle-les depuis ton app de cartes.",
       "coordinatesFound": "Trouvées depuis l’adresse.",
       "slots": "Présences",
-      "slotsLead": "Un plan d’une soirée garde une seule présence, sans nom. Sur plusieurs jours, découpe-le : les fanfarons répondent pour chacune.",
+      "slotsLead": "Un plan d’une soirée garde une seule présence, sans nom. Sur plusieurs jours, découpe-le : les fanfarons répondent pour chacune. La poignée change leur ordre.",
       "onlySlot": "Une seule présence, sans nom",
       "addSlot": "Ajouter une présence",
-      "editSlot": "Modifier la présence {{slot}}",
       "costumes": "Déguiz",
       "costumesLead": "Les déguiz à apporter. Chaque présence choisit le sien parmi eux.",
       "noCostumes": "La fanfare n’a pas encore de déguiz. Un admin les ajoute dans les réglages de la fanfare.",
@@ -2073,7 +2120,9 @@
       "noRight": "Créer ou modifier un plan, c’est pour celles et ceux qui gèrent les plans et pour ses brasseurs. Tu penses devoir y être ? Vois ça avec un admin.",
       "notesAndDiscord": "Infos diverses et Discord",
       "discord": "Lien du salon Discord",
-      "discordHint": "Dans Discord : « Copier le lien du salon ». Chacun l’ouvre depuis le plan. Facultatif."
+      "discordHint": "Dans Discord : « Copier le lien du salon ». Chacun l’ouvre depuis le plan. Facultatif.",
+      "slotMoved": "{{slot}} passe en position {{position}}.",
+      "slotKeys": "Alt et une flèche changent son ordre."
     },
     "slot": {
       "newTitle": "Nouvelle présence",
@@ -2113,6 +2162,39 @@
     "proxy": {
       "title": "Réponse de {{nickname}}",
       "unanswered": "{{nickname}} n’a pas encore répondu. Tu peux répondre à sa place."
+    },
+    "overview": {
+      "title": "Vue d’ensemble",
+      "lead_one": "1 plan à venir.",
+      "lead_other": "{{count}} plans à venir, du plus proche au plus lointain.",
+      "empty": "Dès qu’un plan est proposé, il apparaît ici avec ses réponses.",
+      "noRight": "La vue d’ensemble, c’est pour celles et ceux qui gèrent les plans. Tu penses devoir y être ? Vois ça avec un admin.",
+      "pending_one": "1 sans réponse",
+      "pending_other": "{{count}} sans réponse",
+      "pendingSomewhere_one": "1 n’a pas répondu partout",
+      "pendingSomewhere_other": "{{count}} n’ont pas répondu partout",
+      "allAnswered": "tout le monde a répondu",
+      "reminded": "relancé {{day}}",
+      "confirm": "Valider",
+      "confirmNamed": "Valider {{name}}",
+      "remindNamed": "Relancer pour {{name}}",
+      "confirmed": "{{name}} est validé.",
+      "remindedNamed": "La relance pour {{name}} est partie."
+    },
+    "comment": {
+      "add": "Ajouter un commentaire",
+      "edit": "Modifier le commentaire",
+      "delete": "Supprimer le commentaire",
+      "title": "Ton commentaire",
+      "titleOf": "Commentaire de {{nickname}}",
+      "label": "Commentaire",
+      "hint": "Toute la fanfare le voit. 140 caractères au plus.",
+      "save": "Enregistrer",
+      "deleteTitle": "Supprimer ce commentaire ?",
+      "deleteLead": "La réponse reste, seul le commentaire est effacé.",
+      "keep": "Garder le commentaire",
+      "failed": "Le commentaire n’est pas enregistré. Réessaie dans un instant.",
+      "cancel": "Annuler"
     }
   },
   "channelChoice": {

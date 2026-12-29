@@ -13,6 +13,8 @@ type Props = {
   to: string;
   /** Figma: "Power member": the mark beside the nickname, named for screen readers. */
   powerMemberLabel?: string;
+  /** Figma: "Guest": the mark of who comes now and then (1.2.0), named for screen readers. */
+  guestLabel?: string;
   /** Figma: "Has a role": the mark of a member who holds a role, named for screen readers. */
   roleLabel?: string;
   /** Figma: Status. A Chip, shown only when the status is not the ordinary one. */
@@ -30,6 +32,7 @@ export function MemberRow({
   photoUrl,
   to,
   powerMemberLabel,
+  guestLabel,
   roleLabel,
   status,
   muted,
@@ -45,6 +48,12 @@ export function MemberRow({
         <span className="MemberRow-mark" data-kind="power">
           <Icon name="Biceps" size={20} />
           <span className="visuallyHidden">{powerMemberLabel}</span>
+        </span>
+      )}
+      {guestLabel && (
+        <span className="MemberRow-mark" data-kind="guest">
+          <Icon name="Ticket" size={20} />
+          <span className="visuallyHidden">{guestLabel}</span>
         </span>
       )}
       {roleLabel && (

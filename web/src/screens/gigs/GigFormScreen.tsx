@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 import { ApiError, api } from '../../api.ts';
@@ -13,10 +13,11 @@ import { MemberMention } from '../../components/MemberMention.tsx';
 import { Message } from '../../components/Message.tsx';
 import { Panel } from '../../components/Panel.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
+import { SortableHandle, SortableList, useSortableRow } from '../../components/Sortable.tsx';
 import { TextArea } from '../../components/TextArea.tsx';
 import { TextField } from '../../components/TextField.tsx';
 import { type Gig, useCostumes, useGig } from '../../gigs.ts';
-import { instrumentsOf, useMembers, useSections } from '../../members.ts';
+import { instrumentsOf, isCurrent, useMembers, useSections } from '../../members.ts';
 import { useMe } from '../../session.ts';
 import { AppLayout } from '../AppLayout.tsx';
 import './gigs.css';
@@ -124,8 +125,9 @@ function coordinatesOf(text: string): { latitude: number; longitude: number } | 
 
 // Figma: Gigs / New gig — form (section 9), and the same form for a gig that
 // exists ("Modifier le plan", not drawn). Full screen, the tab bar hidden. A
-// slot is edited in a panel, the organisers are chosen in another; everything
-// is saved together by the button of the form.
+// slot is edited in a panel, opened by its row, and put in order by its handle
+// (1.2.0, #93); the organisers are chosen in another; everything is saved
+// together by the button of the form.
 export function GigFormScreen() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -145,12 +147,22 @@ export function GigFormScreen() {
   // A gig just created whose slots could not all be saved: saving again edits it.
   const [createdId, setCreatedId] = useState<number | null>(null);
   const [editedSlot, setEditedSlot] = useState<SlotDraft | null>(null);
+  // A slot moved from the keyboard, said to screen readers; the focus stays on it.
+  const [moved, setMoved] = useState<{ key: string; said: string } | null>(null);
+  const slotRows = useRef<HTMLUListElement>(null);
   const [isChoosingOrganisers, setChoosingOrganisers] = useState(false);
 
   // The form of a gig that exists starts from what the gig holds.
   useEffect(() => {
     if (existing.data && draft === null) setDraft(draftOf(existing.data));
   }, [existing.data, draft]);
+
+  // Moving a row takes the focus off it: it is given back.
+  useEffect(() => {
+    if (moved) {
+      slotRows.current?.querySelector<HTMLElement>(`[data-slot="${moved.key}"] button`)?.focus();
+    }
+  }, [moved]);
 
   // Coordinates the server found from the address (1.1.0): said under the
   // field while they are the ones it found. Edited, they become typed ones.
@@ -197,9 +209,7 @@ export function GigFormScreen() {
     setErrors({ ...errors, [key]: undefined });
   };
   const instruments = instrumentsOf(sections);
-  const current = members.filter(
-    (member) => member.status === 'ACTIVE' || member.status === 'POWER_MEMBER',
-  );
+  const current = members.filter(isCurrent);
   const instrumentOf = (memberId: number) =>
     instruments.find(
       (one) => one.id === members.find((member) => member.id === memberId)?.instrumentId,
@@ -266,6 +276,9 @@ export function GigFormScreen() {
       // The slots, once the gig and its costumes are saved: those taken off
       // first, then those kept, then the new ones. A gig is created with one
       // slot, which the first slot of the form becomes.
+      // The identifier of each slot of the form, known as they are saved.
+      const ids: (number | null)[] = draft.slots.map((slot) => slot.id);
+      if (isCreating) ids[0] = saved.slots[0]?.id ?? null;
       try {
         const slots = `/api/gigs/${saved.id}/slots`;
         const kept = draft.slots.map((slot, index) =>
@@ -275,14 +288,30 @@ export function GigFormScreen() {
         for (const slot of saved.slots.filter((one) => !keptIds.includes(one.id))) {
           await api(`${slots}/${slot.id}`, { method: 'DELETE' });
         }
-        for (const slot of [
-          ...kept.filter((one) => one.id !== null),
-          ...kept.filter((one) => one.id === null),
-        ]) {
-          await api(slot.id === null ? slots : `${slots}/${slot.id}`, {
-            method: slot.id === null ? 'POST' : 'PUT',
-            body: { name: slot.name || null, note: slot.note || null, costumeId: slot.costumeId },
-          });
+        const bodyOf = (slot: SlotDraft) => ({
+          name: slot.name || null,
+          note: slot.note || null,
+          costumeId: slot.costumeId,
+        });
+        let last = saved;
+        for (const slot of kept.filter((one) => one.id !== null)) {
+          last = await api<Gig>(`${slots}/${slot.id}`, { method: 'PUT', body: bodyOf(slot) });
+        }
+        for (const [index, slot] of kept.entries()) {
+          if (slot.id !== null) continue;
+          last = await api<Gig>(slots, { method: 'POST', body: bodyOf(slot) });
+          // The new one is the one no slot of the form has yet: the server may
+          // have cleaned its name.
+          ids[index] = last.slots.find((one) => !ids.includes(one.id))?.id ?? null;
+        }
+        // Then their order, when it is not the one of the form (#93).
+        if (ids.some((id, index) => id !== last.slots[index]?.id)) {
+          for (const [index, slot] of kept.entries()) {
+            await api(`${slots}/${ids[index]}`, {
+              method: 'PUT',
+              body: { ...bodyOf(slot), position: index + 1 },
+            });
+          }
         }
         if (isLeaving) await record(draft.organizerIds);
       } catch {
@@ -294,8 +323,7 @@ export function GigFormScreen() {
           slots: draft.slots.map((slot, index) => ({
             ...slot,
             id:
-              slot.id ??
-              (isCreating && index === 0 ? saved.slots[0]?.id : undefined) ??
+              ids[index] ??
               fresh?.slots.find((one) => (one.name ?? '') === slot.name.trim())?.id ??
               null,
           })),
@@ -340,6 +368,20 @@ export function GigFormScreen() {
     [costumes.find((costume) => costume.id === slot.costumeId)?.name, slot.note.split('\n')[0]]
       .filter(Boolean)
       .join(' · ');
+  const moveSlot = (from: number, to: number) => {
+    const slot = draft.slots[from];
+    if (!slot || to < 0 || to >= draft.slots.length) return;
+    const slots = draft.slots.filter((one) => one !== slot);
+    slots.splice(to, 0, slot);
+    setDraft({ ...draft, slots });
+    setMoved({
+      key: slot.key,
+      said: t('gigs.form.slotMoved', {
+        slot: slot.name || t('gigs.form.onlySlot'),
+        position: to + 1,
+      }),
+    });
+  };
   // A slot that is saved is taken off the form only while another saved one stays.
   const savedSlots = draft.slots.filter((slot) => slot.id !== null).length;
   const canDelete = (slot: SlotDraft) =>
@@ -478,21 +520,24 @@ export function GigFormScreen() {
           <p className="gigs-muted textCaption">{t('gigs.form.slotsLead')}</p>
           {errors.slots && <Message kind="danger">{errors.slots}</Message>}
           <div className="gigs-rows">
-            {draft.slots.map((slot) => (
-              <ListRow
-                key={slot.key}
-                label={slot.name || t('gigs.form.onlySlot')}
-                detail={slotDetail(slot) || undefined}
-                trailing={
-                  <IconButton
-                    icon="More"
-                    label={t('gigs.form.editSlot', { slot: slot.name || t('gigs.form.onlySlot') })}
-                    aria-haspopup="dialog"
-                    onClick={() => setEditedSlot(slot)}
+            <SortableList ids={draft.slots.map((slot) => slot.key)} onMove={moveSlot}>
+              <ul className="gigs-slots" ref={slotRows}>
+                {draft.slots.map((slot, index) => (
+                  <SlotRow
+                    key={slot.key}
+                    id={slot.key}
+                    label={slot.name || t('gigs.form.onlySlot')}
+                    detail={slotDetail(slot) || undefined}
+                    canMove={draft.slots.length > 1}
+                    onOpen={() => setEditedSlot(slot)}
+                    onMove={(by) => moveSlot(index, index + by)}
                   />
-                }
-              />
-            ))}
+                ))}
+              </ul>
+            </SortableList>
+            <p className="visuallyHidden" role="status">
+              {moved?.said}
+            </p>
             <ListRow
               add
               label={t('gigs.form.addSlot')}
@@ -636,6 +681,47 @@ export function GigFormScreen() {
         }}
       />
     </AppLayout>
+  );
+}
+
+type SlotRowProps = {
+  id: string;
+  label: string;
+  detail?: string;
+  canMove: boolean;
+  onOpen: () => void;
+  onMove: (by: 1 | -1) => void;
+};
+
+// A slot in the form: a tap opens it, its handle moves it, and so does Alt
+// with an arrow from the keyboard. A gig with one slot has nothing to order.
+function SlotRow({ id, label, detail, canMove, onOpen, onMove }: SlotRowProps) {
+  const { t } = useTranslation();
+  const { row, handle } = useSortableRow(id);
+  const keysId = useId();
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (!canMove || !event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+    event.preventDefault();
+    onMove(event.key === 'ArrowUp' ? -1 : 1);
+  };
+
+  return (
+    <li className="gigs-slot" data-slot={id} onKeyDown={onKeyDown} {...row}>
+      <ListRow
+        label={label}
+        detail={detail}
+        onPress={onOpen}
+        describedBy={canMove ? keysId : undefined}
+      />
+      {canMove && (
+        <>
+          <SortableHandle {...handle} />
+          <span className="visuallyHidden" id={keysId}>
+            {t('gigs.form.slotKeys')}
+          </span>
+        </>
+      )}
+    </li>
   );
 }
 

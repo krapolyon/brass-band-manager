@@ -892,7 +892,7 @@
 
 /* ---- Live mode (Figma: Songs / Song — Live, sections 5, 14 and 20) ---- */
 
-/* The whole screen, over everything else, in the dark scheme. It is a modal
+/* The whole screen, over everything else, in the scheme of the member. It is a modal
    <dialog>: what a browser gives one (a frame, margins, a size) is undone. */
 .songs-live {
   position: fixed;

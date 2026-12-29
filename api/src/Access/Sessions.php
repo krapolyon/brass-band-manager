@@ -59,12 +59,11 @@ final class Sessions
              WHERE s.tokenHash = ?
                AND s.expiresAt > NOW()
                AND s.lastUsedAt > NOW() - INTERVAL ? DAY
-               AND m.status IN (?, ?)',
+               AND m.status IN (' . AccessRules::SIGN_IN_STATUSES_SQL . ')',
             [
                 AccessRules::SESSION_TOUCH_MINUTES,
                 self::hash($token),
                 AccessRules::SESSION_IDLE_DAYS,
-                ...AccessRules::SIGN_IN_STATUSES,
             ],
         );
         if ($session === false) {

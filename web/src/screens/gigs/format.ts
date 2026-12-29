@@ -26,10 +26,18 @@ export function dateBlock(gig: Pick<GigSummary, 'startsOn' | 'endsOn'>, language
   };
 }
 
-/** "Octobre", and "Février 2027" for another year than this one. */
-export function monthTitle(day: string, language: string, now = new Date()): string {
+/**
+ * "Octobre", and "Février 2027" for another year than this one. With `always`
+ * the year is said for this one too: the past gigs go back over several.
+ */
+export function monthTitle(
+  day: string,
+  language: string,
+  always = false,
+  now = new Date(),
+): string {
   const date = dayOf(day);
-  const year = date.getFullYear() === now.getFullYear() ? undefined : 'numeric';
+  const year = !always && date.getFullYear() === now.getFullYear() ? undefined : 'numeric';
   return capital(new Intl.DateTimeFormat(language, { month: 'long', year }).format(date));
 }
 
@@ -95,6 +103,42 @@ export function whenText(
   // A time still to come is worth saying only while the gig is being set up.
   const settingUp = gig.status !== 'CANCELLED' && gig.status !== 'CONFIRMED' && !isOver(gig);
   return settingUp ? `${days} · ${t('gigs.time.toComeLower')}` : days;
+}
+
+/** "sam. 24 oct.", in a line where room is short; with the year when it is not this one. */
+export function shortDay(date: Date, language: string, now = new Date()): string {
+  return new Intl.DateTimeFormat(language, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric',
+  }).format(date);
+}
+
+/**
+ * The line of a gig in the overview: "sam. 24 oct. · RDV 17 h 30", "dim. 8 nov.
+ * · heure à venir"; with several slots, "ven. 4 – dim. 6 déc. · 5 présences".
+ */
+export function shortWhen(
+  t: TFunction,
+  gig: Pick<GigSummary, 'startsOn' | 'endsOn' | 'meetingTime'> & { slots: unknown[] },
+  language: string,
+): string {
+  const start = dayOf(gig.startsOn);
+  const end = gig.endsOn ? dayOf(gig.endsOn) : null;
+  const isOneMonth =
+    end !== null &&
+    start.getMonth() === end.getMonth() &&
+    start.getFullYear() === end.getFullYear();
+  const from = isOneMonth
+    ? new Intl.DateTimeFormat(language, { weekday: 'short', day: 'numeric' }).format(start)
+    : shortDay(start, language);
+  const days = end ? `${from} – ${shortDay(end, language)}` : from;
+  const detail =
+    gig.slots.length > 1
+      ? t('gigs.card.slotsOnly', { count: gig.slots.length })
+      : (meetingText(t, gig, language) ?? t('gigs.time.toComeLower'));
+  return `${days} · ${detail}`;
 }
 
 /** The place of a gig on one line: its name, its street, its postal code and city. */

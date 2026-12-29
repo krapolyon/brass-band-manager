@@ -7,12 +7,12 @@ type Props = {
   text: string;
   /** Figma: "Detail" and "Show detail": "Dont 1 nouveau." */
   detail?: string;
-  /** Figma: "Filter", the nested FilterChip: pressed when the list is narrowed. */
+  /** Figma: "Action", the nested Button, Secondary and Small: it leads to what waits. */
   children: ReactNode;
 };
 
-// Figma: AlertCard. Something waits for the member, with one filter that
-// narrows the list under it to those items. The icon and the words carry the
+// Figma: AlertCard. Something waits for the member, with one button that leads
+// to those items, further down the screen. The icon and the words carry the
 // meaning, not the colour alone. Absent when nothing waits. The count is
 // said again by screen readers when it changes.
 export function AlertCard({ text, detail, children }: Props) {

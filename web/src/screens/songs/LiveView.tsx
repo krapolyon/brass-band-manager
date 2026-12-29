@@ -18,7 +18,7 @@ import type { Song } from '../../songs.ts';
 import { ReadingSettings, StartChoice, TempoSheet } from './LiveSheets.tsx';
 import { type Drawn, drawPart, MAX_COLUMN, SCALE, xAt } from './liveDrawing.ts';
 import { isMotionReduced, type Scrolling, useLiveSettings } from './liveSettings.ts';
-import { mutedVolumeOf, SilentClock, type Sounds, tempoRange } from './MidiView.tsx';
+import { mutedVolumeOf, SilentClock, type Sounds, tempoRange, useTracks } from './MidiView.tsx';
 import {
   countedBpm,
   type MidiSong,
@@ -115,8 +115,8 @@ export function LiveView({ song, onClose }: Props) {
     retry: false,
   });
 
-  // The Live mode takes the whole screen, in the dark scheme: a score is read
-  // at night as well, and nothing else is on the screen. It is the browser's
+  // The Live mode takes the whole screen, in the scheme of the member (1.2.0,
+  // issue #85: it was always dark, which is hard to read in the sun). It is the browser's
   // own <dialog>, opened as a modal: the page behind cannot be reached, the
   // focus stays inside, and Escape leaves.
   const dialog = useRef<HTMLDialogElement>(null);
@@ -129,7 +129,6 @@ export function LiveView({ song, onClose }: Props) {
   return (
     <dialog
       className="songs-live"
-      data-scheme="dark"
       ref={dialog}
       aria-label={t('songs.live.title', { name: song.name })}
       onCancel={(event) => {
@@ -258,6 +257,13 @@ function LiveScore({ song, onClose, midi, midiFailed, score, parts, timeline }: 
     song.bpm ?? Math.round(fileBpm),
     midi?.tracks.length ?? 0,
   );
+  // The names of the tracks can be read after the engine is made.
+  const { shares } = useTracks(midi);
+  const sharesNow = useRef(shares);
+  sharesNow.current = shares;
+  const sharesKey = shares.join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: sharesKey says when they change
+  useEffect(() => engine.current?.setShares(sharesNow.current), [sharesKey]);
   const [sounds, setSounds] = useState<Sounds>('waiting');
   // The clock of the device did not start (issue #70).
   const [isSilent, setSilent] = useState(false);
@@ -271,6 +277,7 @@ function LiveScore({ song, onClose, midi, midiFailed, score, parts, timeline }: 
     midiSettings.muted.forEach((isMuted, index) => {
       created.setMuted(index, isMuted);
     });
+    created.setShares(shares);
     created.setMutedVolume(mutedVolumeOf(midiSettings.mutedStep));
     created.setSpeed(bpmNow.current / fileBpm);
     created.onEnd = () => {

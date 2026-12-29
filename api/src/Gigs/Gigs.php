@@ -167,6 +167,74 @@ final class Gigs
     }
 
     /**
+     * The gigs to come for who manages them (model/gigs.md, "The overview",
+     * 1.2.0, issue #91): neither drafts, nor cancelled, nor past, nor to
+     * close. Each slot carries its counts, made as the screen of a gig makes
+     * them: the ACTIVE members, and the others once they have answered.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function overview(CurrentMember $viewer): array
+    {
+        $gigs = $this->database->fetchAllAssociative(
+            'SELECT ' . self::COLUMNS . " FROM gig g
+             WHERE g.status IN ('PROPOSED', 'ACCEPTED', 'CONFIRMED') AND COALESCE(g.endsOn, g.startsOn) >= ?
+             ORDER BY g.startsOn, g.meetingTime IS NULL, g.meetingTime, g.id",
+            [self::firstOpenDay()],
+        );
+        if ($gigs === []) {
+            return [];
+        }
+        $gigIds = array_map(fn (array $gig) => (int) $gig['id'], $gigs);
+        $slots = $this->slots($viewer, $gigIds);
+
+        $counts = [];
+        foreach ($this->database->fetchAllAssociative(
+            'SELECT s.id AS slotId, COALESCE(SUM(a.answer = \'YES\'), 0) AS yesCount, COUNT(*) AS memberCount, SUM(a.answer IS NULL) AS pendingCount
+             FROM gigSlot s
+             JOIN member m ON m.status IN (' . AccessRules::SIGN_IN_STATUSES_SQL . ")
+             LEFT JOIN gigSlotAttendance a ON a.gigSlotId = s.id AND a.memberId = m.id
+             WHERE s.gigId IN (?) AND (m.status = 'ACTIVE' OR a.memberId IS NOT NULL)
+             GROUP BY s.id",
+            [$gigIds],
+            [ArrayParameterType::INTEGER],
+        ) as $row) {
+            $counts[(int) $row['slotId']] = [
+                'yesCount' => (int) $row['yesCount'],
+                'memberCount' => (int) $row['memberCount'],
+                'pendingCount' => (int) $row['pendingCount'],
+            ];
+        }
+        // Who a reminder would reach: the ACTIVE members without an answer on one slot at least.
+        $pending = array_map(intval(...), $this->database->fetchAllKeyValue(
+            "SELECT s.gigId, COUNT(DISTINCT m.id)
+             FROM gigSlot s
+             JOIN member m ON m.status = 'ACTIVE'
+             LEFT JOIN gigSlotAttendance a ON a.gigSlotId = s.id AND a.memberId = m.id
+             WHERE s.gigId IN (?) AND a.memberId IS NULL
+             GROUP BY s.gigId",
+            [$gigIds],
+            [ArrayParameterType::INTEGER],
+        ));
+
+        return array_map(fn (array $gig) => [
+            ...self::summary($gig, array_map(
+                fn (array $slot) => [...$slot, ...($counts[$slot['id']] ?? ['yesCount' => 0, 'memberCount' => 0, 'pendingCount' => 0])],
+                $slots[(int) $gig['id']] ?? [],
+            )),
+            'canEdit' => true,
+            'pendingCount' => $pending[(int) $gig['id']] ?? 0,
+            'remindedAt' => self::instant($gig['remindedAt']),
+        ], $gigs);
+    }
+
+    // Stored in UTC, sent as an instant the browser reads in its own zone.
+    private static function instant(mixed $stored): ?string
+    {
+        return $stored === null ? null : str_replace(' ', 'T', (string) $stored) . 'Z';
+    }
+
+    /**
      * One gig, with everything its screen shows.
      *
      * @return array<string, mixed>
@@ -191,8 +259,7 @@ final class Gigs
             // The map of the meeting point: only a gig that has coordinates has one.
             'mapTilesUrl' => $gig['latitude'] === null || $gig['longitude'] === null || $this->mapTilesUrl === '' ? null : $this->mapTilesUrl,
             'notes' => $gig['notes'],
-            // Stored in UTC, sent as an instant the browser reads in its own zone.
-            'remindedAt' => $gig['remindedAt'] === null ? null : str_replace(' ', 'T', (string) $gig['remindedAt']) . 'Z',
+            'remindedAt' => self::instant($gig['remindedAt']),
             // By nickname: an organiser who left the band stays on the gigs already played.
             'organizers' => array_map(
                 fn (array $organizer) => ['id' => (int) $organizer['id'], 'nickname' => (string) $organizer['nickname']],
@@ -422,7 +489,7 @@ final class Gigs
         if ($withAnswers) {
             $current = AccessRules::SIGN_IN_STATUSES_SQL;
             $given = $this->database->fetchAllAssociative(
-                "SELECT a.gigSlotId, a.memberId, a.answer, a.instrumentId, m.nickname, i.sectionId, m.status IN ({$current}) AS isCurrentMember
+                "SELECT a.gigSlotId, a.memberId, a.answer, a.instrumentId, a.comment, m.nickname, i.sectionId, m.status IN ({$current}) AS isCurrentMember
                  FROM gigSlotAttendance a
                  JOIN gigSlot s ON s.id = a.gigSlotId
                  JOIN member m ON m.id = a.memberId
@@ -441,6 +508,8 @@ final class Gigs
                     'answer' => (string) $answer['answer'],
                     // The instrument they said they come with (1.1.0); null: their own.
                     'instrumentId' => $answer['instrumentId'] === null ? null : (int) $answer['instrumentId'],
+                    // What the answer does not say (1.2.0, issue #68).
+                    'comment' => $answer['comment'],
                     // The answers of a member who left do not count for playability.
                     'isCurrentMember' => (bool) $answer['isCurrentMember'],
                 ];
@@ -498,7 +567,7 @@ final class Gigs
             'isPlayable' => array_filter($slots, fn (array $slot) => $slot['isPlayable']) !== [],
             // When members first saw the gig: the home screen marks it as new
             // for 15 days. Null for a gig that has only been a draft.
-            'proposedAt' => $gig['proposedAt'] === null ? null : str_replace(' ', 'T', (string) $gig['proposedAt']) . 'Z',
+            'proposedAt' => self::instant($gig['proposedAt']),
             'slots' => $slots,
         ];
     }

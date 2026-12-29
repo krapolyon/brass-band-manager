@@ -11,6 +11,8 @@ type Props = {
   photoUrl: string | null;
   /** Figma: "Power member": the mark beside the nickname, with its name for screen readers. */
   powerMemberLabel?: string;
+  /** Figma: "Guest": the mark of who comes now and then (1.2.0), named for screen readers. */
+  guestLabel?: string;
   onPress: () => void;
 };
 
@@ -23,6 +25,7 @@ export function MemberCard({
   sectionIcon,
   photoUrl,
   powerMemberLabel,
+  guestLabel,
   onPress,
 }: Props) {
   return (
@@ -38,6 +41,12 @@ export function MemberCard({
             <>
               <Icon name="Biceps" size={20} />
               <span className="visuallyHidden">{powerMemberLabel}</span>
+            </>
+          )}
+          {guestLabel && (
+            <>
+              <Icon name="Ticket" size={20} />
+              <span className="visuallyHidden">{guestLabel}</span>
             </>
           )}
         </span>

@@ -16,6 +16,8 @@ type Props = {
   onPress?: () => void;
   /** With `onPress`: this row is the one currently chosen in its list. */
   current?: boolean;
+  /** With `onPress`: the id of a text that says what else the row does, from the keyboard. */
+  describedBy?: string;
   /** Figma: Leading=Checked or Unchecked. The row starts with a checkbox, and pressing its label ticks it. */
   checked?: boolean;
   onCheck?: (checked: boolean) => void;
@@ -39,6 +41,7 @@ export function ListRow({
   add,
   onPress,
   current,
+  describedBy,
   checked,
   onCheck,
   selected,
@@ -107,6 +110,7 @@ export function ListRow({
         type="button"
         onClick={onPress}
         aria-current={current ? 'true' : undefined}
+        aria-describedby={describedBy}
       >
         {content}
       </button>

@@ -14,7 +14,7 @@ import { focusFirstFieldError } from '../settings/ProfileScreen.tsx';
 import { handOver } from './LinkPanel.tsx';
 import { NoRightScreen } from './ManageListScreen.tsx';
 import { MemberRecordFields, noPhoto, type PhotoDraft } from './MemberRecordFields.tsx';
-import { emptyDraft, recordOf, useRecordErrors } from './record.ts';
+import { emptyDraft, type RecordDraft, recordOf, useRecordErrors } from './record.ts';
 
 // Figma: Members / Manage — invite. Whoever manages members fills in what
 // they know; the invited person checks and completes the rest when they
@@ -30,7 +30,7 @@ export function InviteScreen() {
   const byEmail = band?.canSendEmail ?? false;
   const recordErrors = useRecordErrors();
   const instruments = instrumentsOf(useSections().data);
-  const [draft, setDraft] = useState(emptyDraft);
+  const [draft, setDraft] = useState<RecordDraft>({ ...emptyDraft, isGuestOnArrival: false });
   const [photo, setPhoto] = useState<PhotoDraft>(noPhoto);
   const [wasSent, setSent] = useState(false);
 

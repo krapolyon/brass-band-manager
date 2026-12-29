@@ -2,7 +2,8 @@
 .SongPickerRow button {
   display: flex;
   align-items: center;
-  gap: var(--spaceSm);
+  flex-wrap: wrap;
+  gap: var(--spaceXxs) var(--spaceSm);
   width: 100%;
   min-height: var(--controlHeightSm);
   padding: var(--spaceXs) 0;
@@ -20,7 +21,8 @@
 
 .SongPickerRow-name {
   flex: 1;
-  min-width: 0;
+  /* The chip goes under the name rather than cut it. */
+  min-width: 7rem;
   overflow-wrap: anywhere;
 }
 

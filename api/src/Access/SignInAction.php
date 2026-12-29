@@ -94,9 +94,9 @@ final class SignInAction
                 "SELECT id, email, passwordHash,
                         signInLockedUntil IS NOT NULL AND signInLockedUntil > NOW() AS isLocked
                  FROM member
-                 WHERE {$where} AND status IN (?, ?)
-                 FOR UPDATE",
-                [...$values, ...AccessRules::SIGN_IN_STATUSES],
+                 WHERE {$where} AND status IN (" . AccessRules::SIGN_IN_STATUSES_SQL . ')
+                 FOR UPDATE',
+                $values,
             );
 
             // The database compares a clear email without regard to accents; an email is exact.

@@ -1,41 +1,38 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 import { AlertCard } from '../../components/AlertCard.tsx';
-import { AttendanceChoices } from '../../components/AttendanceChoices.tsx';
 import { Button } from '../../components/Button.tsx';
-import { FilterChip } from '../../components/FilterChip.tsx';
+import { Chip } from '../../components/Chip.tsx';
 import { GigCardLoading } from '../../components/GigCard.tsx';
 import { GigHero } from '../../components/GigHero.tsx';
 import { GigPicture } from '../../components/GigPicture.tsx';
 import { Icon } from '../../components/Icon.tsx';
 import { Message } from '../../components/Message.tsx';
-import { SongLatest } from '../../components/SongLatest.tsx';
 import { SongRow } from '../../components/SongRow.tsx';
 import { dayOf, type GigSummary, isBehind, isOpen, isOver, useGig, useGigs } from '../../gigs.ts';
-import { type Section, useSections } from '../../members.ts';
+import { useSections } from '../../members.ts';
 import { useMe } from '../../session.ts';
-import { useSongs } from '../../songs.ts';
+import { type SongSummary, useSongs } from '../../songs.ts';
 import { AppLayout } from '../AppLayout.tsx';
 import { PendingMigrationsNotice } from '../band/BandMigrationsScreen.tsx';
+import { AnswerableGig } from '../gigs/AnswerableGig.tsx';
 import { OwnAnswerChip, StatusChip } from '../gigs/chips.tsx';
 import { meetingText, shortPlace, whereText } from '../gigs/format.ts';
-import { mapsUrl, useAnswer } from '../gigs/GigView.tsx';
-import { ListedGig } from '../gigs/ListedGig.tsx';
+import { mapsUrl } from '../gigs/GigView.tsx';
 import { MiniPlayer, usePlayer } from '../songs/Player.tsx';
 import './home.css';
 
 /** A gig is new for 15 days after members first saw it (model/gigs.md, "New"). */
 const NEW_FOR = 15 * 86_400_000;
 
-/** How many songs the panel of the latest songs shows. */
-const LATEST_SONGS = 3;
+/** How many gigs "Plans à venir" shows before the button that leads to the others. */
+const SHOWN_GIGS = 3;
 
-// The cross of the latest songs hides them until the app is opened again:
-// kept in the memory of the page, so that it holds from one tab to another,
-// and stored nowhere.
-let hasClosedLatestSongs = false;
+/** How many songs "Nouveaux au répertoire" shows. */
+const NEW_SONGS = 3;
 
 const startOfDay = (date: Date) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
@@ -70,13 +67,14 @@ function proposedText(t: TFunction, proposedAt: string, now: Date, language: str
   return t('gig.proposed', { when });
 }
 
-// Figma: page Home. The first screen after sign-in: the gig of the day, the
-// gigs that wait for an answer of the member, every gig to come the member
-// sees, the nearest first, and the latest songs of the repertoire pinned
-// above the tab bar (model/gigs.md, "The home screen"; model/songs.md, "The
-// latest songs").
+// Figma: page Home. The first screen after sign-in: the gig of the day, an
+// alert when gigs wait for an answer of the member, the next three gigs, every
+// gig without an answer, and the latest songs (1.2.0, #92; model/gigs.md, "The
+// home screen"; model/songs.md, "The latest songs"). From the desktop width
+// the songs are in a column on the right.
 export function HomeScreen() {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const me = useMe().data;
   const gigs = useGigs(false);
@@ -84,12 +82,12 @@ export function HomeScreen() {
   const songs = useSongs().data;
   const player = usePlayer();
   const now = useNow();
-  const [onlyWaiting, setOnlyWaiting] = useState(false);
-  const [hasClosedSongs, setClosedSongs] = useState(hasClosedLatestSongs);
-  // The gig just answered for: the focus follows it once the list has changed.
-  const [answeredId, setAnsweredId] = useState<number | null>(null);
+  // The gig just answered for, and the block it was in: the focus follows it
+  // once the lists have changed.
+  const [answered, setAnswered] = useState<{ block: Block; id: number } | null>(null);
   const [hasSaved, setSaved] = useState(false);
-  const title = useRef<HTMLHeadingElement>(null);
+  const comingTitle = useRef<HTMLHeadingElement>(null);
+  const waitingTitle = useRef<HTMLHeadingElement>(null);
 
   // As in the list of gigs, without the gigs to close: they are not to come.
   const coming = (gigs.data ?? []).filter(
@@ -99,35 +97,53 @@ export function HomeScreen() {
   const heroes = coming
     .filter((gig) => isToday(gig, now))
     .sort((a, b) => (a.meetingTime ?? '').localeCompare(b.meetingTime ?? ''));
-  // The gig of the day is not in the list, so the alert and its filter leave
-  // it out: its answer is given on its own screen.
-  const waiting = coming.filter((gig) => !isToday(gig, now) && waits(gig, now));
+  // The gig of the day is in neither block, so the alert leaves it out: its
+  // answer is given on its own screen.
+  const listed = coming.filter((gig) => !isToday(gig, now));
+  const waiting = listed.filter((gig) => waits(gig, now));
   const newCount = waiting.filter((gig) => isNew(gig, now)).length;
-  const isFiltered = onlyWaiting && waiting.length > 0;
-  const listed = coming.filter((gig) => !isToday(gig, now) && (!isFiltered || waits(gig, now)));
+  const next = listed.slice(0, SHOWN_GIGS);
+  const others = listed.length - next.length;
 
-  // The filter leaves with the alert: it does not come back on by itself
-  // with the next gig to answer.
-  const nothingWaits = gigs.isSuccess && waiting.length === 0;
+  // The four answers leave the card once one is given, and the card leaves the
+  // gigs without an answer: the focus goes to the card, else to the title of
+  // its block, else to the gigs to come, never nowhere.
   useEffect(() => {
-    if (nothingWaits) setOnlyWaiting(false);
-  }, [nothingWaits]);
+    if (answered === null) return;
+    const card = document.getElementById(`home-${answered.block}-${answered.id}`);
+    (card?.querySelector('a') ?? waitingTitle.current ?? comingTitle.current)?.focus();
+    setAnswered(null);
+  }, [answered]);
 
-  // The four answers leave the card once one is given, and the card leaves
-  // the list when the filter is on: the focus goes to the card, else to the
-  // title of the list, never nowhere.
-  useEffect(() => {
-    if (answeredId === null) return;
-    const card = document.getElementById(`home-gig-${answeredId}`);
-    (card?.querySelector('a') ?? title.current)?.focus();
-    setAnsweredId(null);
-  }, [answeredId]);
-
-  const latest = (songs ?? [])
+  const inProgress = (songs ?? [])
+    .filter((song) => song.status === 'IN_PROGRESS')
+    .sort((a, b) => a.name.localeCompare(b.name, i18n.language));
+  // The day a song entered the repertoire; the same day, the last one created
+  // first; a song without that day, last.
+  const newSongs = (songs ?? [])
     .filter((song) => song.status === 'IN_REPERTOIRE')
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id)
-    .slice(0, LATEST_SONGS);
-  const showsLatest = gigs.isSuccess && latest.length > 0 && !hasClosedSongs && !player.song;
+    .sort((a, b) => (b.inRepertoireOn ?? '').localeCompare(a.inRepertoireOn ?? '') || b.id - a.id)
+    .slice(0, NEW_SONGS);
+
+  const card = (block: Block) => (gig: GigSummary) => (
+    <AnswerableGig
+      key={gig.id}
+      id={`home-${block}-${gig.id}`}
+      gig={gig}
+      sections={sections}
+      language={i18n.language}
+      now={now}
+      newText={
+        isNew(gig, now) && gig.proposedAt
+          ? proposedText(t, gig.proposedAt, now, i18n.language)
+          : undefined
+      }
+      onAnswered={() => {
+        setAnswered({ block, id: gig.id });
+        setSaved(true);
+      }}
+    />
+  );
 
   const subtitle = !gigs.isSuccess
     ? undefined
@@ -158,17 +174,26 @@ export function HomeScreen() {
               text={t('home.toAnswer.count', { count: waiting.length })}
               detail={newCount > 0 ? t('home.toAnswer.new', { count: newCount }) : undefined}
             >
-              <FilterChip icon="Filter" pressed={isFiltered} onChange={setOnlyWaiting}>
-                {t('home.toAnswer.filter')}
-              </FilterChip>
+              <Button
+                kind="secondary"
+                size="small"
+                icon="ArrowDown"
+                onClick={() => {
+                  // The focus goes with the eyes: the title, then its gigs.
+                  waitingTitle.current?.focus({ preventScroll: true });
+                  waitingTitle.current?.scrollIntoView({ block: 'start' });
+                }}
+              >
+                {t('home.toAnswer.see', { count: waiting.length })}
+              </Button>
             </AlertCard>
           )}
 
           {/* A day when the gig of the day is the only one to come has no list. */}
           {!(gigs.isSuccess && heroes.length > 0 && listed.length === 0) && (
             <section className="home-gigs" aria-labelledby="home-gigs-title">
-              <h2 className="textHeading" id="home-gigs-title" ref={title} tabIndex={-1}>
-                {t(isFiltered ? 'home.gigs.titleFiltered' : 'home.gigs.title')}
+              <h2 className="textHeading" id="home-gigs-title" ref={comingTitle} tabIndex={-1}>
+                {t('home.gigs.title')}
               </h2>
 
               {gigs.isPending && (
@@ -200,23 +225,33 @@ export function HomeScreen() {
                   <p className="textBody">{t('gigs.list.emptyMember')}</p>
                 </div>
               )}
-              {listed.length > 0 && (
-                <ul className="home-cards">
-                  {listed.map((gig) => (
-                    <HomeGig
-                      key={gig.id}
-                      gig={gig}
-                      sections={sections}
-                      language={i18n.language}
-                      now={now}
-                      onAnswered={() => {
-                        setAnsweredId(gig.id);
-                        setSaved(true);
-                      }}
-                    />
-                  ))}
-                </ul>
+              {next.length > 0 && <ul className="home-cards">{next.map(card('coming'))}</ul>}
+              {others > 0 && (
+                <Button kind="secondary" onClick={() => navigate('/gigs')}>
+                  {t('home.gigs.more', { count: others })}
+                </Button>
               )}
+            </section>
+          )}
+          {waiting.length > 0 && (
+            <section className="home-gigs" aria-labelledby="home-waiting-title">
+              <div className="home-heading">
+                <h2
+                  className="textHeading"
+                  id="home-waiting-title"
+                  ref={waitingTitle}
+                  tabIndex={-1}
+                >
+                  {t('home.waiting.title')}
+                </h2>
+                <Chip kind="accent">
+                  <span aria-hidden="true">{waiting.length}</span>
+                  <span className="visuallyHidden">
+                    {t('home.waiting.count', { count: waiting.length })}
+                  </span>
+                </Chip>
+              </div>
+              <ul className="home-cards">{waiting.map(card('waiting'))}</ul>
             </section>
           )}
           {/* Said to screen readers: the answer is saved as soon as it is chosen.
@@ -226,97 +261,43 @@ export function HomeScreen() {
           </p>
         </div>
 
-        {showsLatest && (
-          <div className="home-latest">
-            <SongLatest
-              title={t('home.latestSongs.title')}
-              closeLabel={t('home.latestSongs.close')}
-              onClose={() => {
-                hasClosedLatestSongs = true;
-                setClosedSongs(true);
-              }}
-            >
-              {latest.map((song) => (
-                <SongRow key={song.id} song={song} to={`/songs/${song.id}`} />
-              ))}
-            </SongLatest>
-          </div>
+        {inProgress.length + newSongs.length > 0 && (
+          <section className="home-songs" aria-labelledby="home-songs-title">
+            <h2 className="textHeading" id="home-songs-title">
+              {t('home.latestSongs.title')}
+            </h2>
+            <div className="home-songsCard">
+              <SongGroup title={t('home.latestSongs.inProgress')} songs={inProgress} />
+              <SongGroup title={t('home.latestSongs.new')} songs={newSongs} />
+            </div>
+          </section>
         )}
       </div>
-      {/* While a song plays, the mini-player takes the place of the latest songs. */}
       <MiniPlayer />
     </AppLayout>
   );
 }
 
-type HomeGigProps = {
-  gig: GigSummary;
-  sections: Section[] | undefined;
-  language: string;
-  now: Date;
-  onAnswered: () => void;
-};
+/** The two blocks of gigs. The same gig can be in both. */
+type Block = 'coming' | 'waiting';
 
-// A gig of the list. The member answers in place when the gig has one slot
-// and they have not answered yet; a gig with several slots opens the gig.
-function HomeGig({ gig, sections, language, now, onAnswered }: HomeGigProps) {
-  const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const answer = useAnswer(gig.id);
-  const slot = gig.slots.length === 1 ? gig.slots[0] : undefined;
-  const asks = slot !== undefined && slot.ownAnswer === null && isOpen(gig, now);
-  const showNew = isNew(gig, now);
-
+// One group of the latest songs. Without a song it is not shown.
+function SongGroup({ title, songs }: { title: string; songs: SongSummary[] }) {
+  const id = useId();
+  if (songs.length === 0) return null;
   return (
-    <li id={`home-gig-${gig.id}`}>
-      <ListedGig
-        gig={gig}
-        sections={sections}
-        language={language}
-        home={{
-          to: `/gigs/${gig.id}`,
-          showNew,
-          newLabel: t('gig.new'),
-          newText: gig.proposedAt ? proposedText(t, gig.proposedAt, now, language) : undefined,
-          showAnswers: asks,
-          answers: slot && (
-            <AttendanceChoices
-              size="small"
-              // The answer just pressed shows at once, before the server has answered.
-              answer={answer.isPending ? answer.variables.answer : null}
-              disabled={answer.isPending}
-              label={t('gigs.answer.labelFor', { slot: gig.name })}
-              onChange={(value) =>
-                answer.mutate(
-                  { slotId: slot.id, answer: value },
-                  {
-                    onSuccess: (saved) => {
-                      // The list says it in the same instant: the pill, the
-                      // count of the alert, and the card that leaves when
-                      // the filter is on. An answer can also confirm the gig.
-                      queryClient.setQueryData<GigSummary[]>(['gigs', 'coming'], (list) =>
-                        list?.map((one) =>
-                          one.id === saved.id
-                            ? {
-                                ...one,
-                                status: saved.status,
-                                isPlayable: saved.isPlayable,
-                                slots: saved.slots,
-                              }
-                            : one,
-                        ),
-                      );
-                      onAnswered();
-                    },
-                  },
-                )
-              }
-            />
-          ),
-        }}
-      />
-      {answer.isError && <Message kind="danger">{t('gigs.gig.saveFailed')}</Message>}
-    </li>
+    <>
+      <h3 className="home-songsLabel textLabel" id={id}>
+        {title}
+      </h3>
+      <ul aria-labelledby={id}>
+        {songs.map((song) => (
+          <li key={song.id}>
+            <SongRow song={song} to={`/songs/${song.id}`} />
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

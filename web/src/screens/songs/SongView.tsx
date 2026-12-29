@@ -61,6 +61,8 @@ export function SongView({ songId, back, headingLevel = 1 }: Props) {
   const queryClient = useQueryClient();
   const me = useMe().data;
   const song = useSong(songId);
+  // A guest rates no song (1.2.0, model/songs.md): nothing asks them to.
+  const rates = me?.status !== 'GUEST';
   const sections = useSections().data;
   const instruments = instrumentsOf(sections);
   const isTablet = useIsTablet();
@@ -305,7 +307,7 @@ export function SongView({ songId, back, headingLevel = 1 }: Props) {
               />
             ))}
 
-          {isNotRated(data.ownLevels) && (
+          {rates && isNotRated(data.ownLevels) && (
             <Message onPress={() => toLevels(data.id)}>{t('songs.song.notRated')}</Message>
           )}
           <div className="songs-cards">
@@ -342,7 +344,7 @@ export function SongView({ songId, back, headingLevel = 1 }: Props) {
               </dl>
             </Sheet>
 
-            <Levels song={data} onSaved={refresh} />
+            {rates && <Levels song={data} onSaved={refresh} />}
           </div>
           {data.discordUrl && <DiscordCard song={data} url={data.discordUrl} />}
         </div>

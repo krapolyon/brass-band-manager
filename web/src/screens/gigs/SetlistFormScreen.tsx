@@ -6,6 +6,7 @@ import { keepAboveKeyboard } from '../../aboveKeyboard.ts';
 import { ApiError, api } from '../../api.ts';
 import { BottomBar } from '../../components/BottomBar.tsx';
 import { Button } from '../../components/Button.tsx';
+import { Chip } from '../../components/Chip.tsx';
 import { FilterChip } from '../../components/FilterChip.tsx';
 import { Icon, type IconName } from '../../components/Icon.tsx';
 import { IconButton } from '../../components/IconButton.tsx';
@@ -22,7 +23,13 @@ import { TextArea } from '../../components/TextArea.tsx';
 import { SelectField, TextField } from '../../components/TextField.tsx';
 import { type Gig, useGig } from '../../gigs.ts';
 import { useMe } from '../../session.ts';
-import { type SongMood, type SongSummary, songMoods, useSongs } from '../../songs.ts';
+import {
+  type SongMood,
+  type SongStatus,
+  type SongSummary,
+  songMoods,
+  useSongs,
+} from '../../songs.ts';
 import { AppLayout } from '../AppLayout.tsx';
 import { useLeaveGuard } from '../LeaveGuard.tsx';
 import { recogniseAny, type Spoken } from './dictation.ts';
@@ -38,6 +45,12 @@ import {
 } from './generator.ts';
 import { useDictation } from './useDictation.ts';
 import './gigs.css';
+
+/**
+ * The songs a setlist can hold: those the band plays, and since 1.2.0 (#86)
+ * those it is still working on. The generator proposes no song in progress.
+ */
+const SETLIST_STATUSES: SongStatus[] = ['IN_REPERTOIRE', 'TEMPORARY', 'IN_PROGRESS'];
 
 // The icon of the filter of each mood (Figma, Gigs, section 22).
 const MOOD_ICONS: Record<SongMood, IconName> = {
@@ -205,14 +218,14 @@ export function SetlistFormScreen() {
   const positionOf = (songId: number) =>
     draft.lines.findIndex((line) => line.songId === songId) + 1;
 
-  // The songs the band plays whose name holds what is typed, the ones that
+  // The songs a setlist can hold whose name holds what is typed, the ones that
   // start with it first.
   const typed = plain(query);
   const suggestions: SongSummary[] =
     typed === ''
       ? []
       : songs
-          .filter((song) => song.status === 'IN_REPERTOIRE' || song.status === 'TEMPORARY')
+          .filter((song) => SETLIST_STATUSES.includes(song.status))
           .filter((song) => `${plain(song.name)} ${plain(song.originalTitle)}`.includes(typed))
           .sort(
             (a, b) =>
@@ -221,9 +234,7 @@ export function SetlistFormScreen() {
           )
           .slice(0, 5);
 
-  const playable = songs.filter(
-    (song) => song.status === 'IN_REPERTOIRE' || song.status === 'TEMPORARY',
-  );
+  const playable = songs.filter((song) => SETLIST_STATUSES.includes(song.status));
   // How many times a song is in the other setlists of the gig, all slots and
   // days together (model/gigs.md, "Played dots"), from what the API answers.
   const elsewhere = new Map<number, number>();
@@ -809,13 +820,22 @@ export function SetlistFormScreen() {
                     name={song.name}
                     inSetlist={count > 0}
                     played={playedElsewhere(song.id) + count}
-                    label={t(
-                      count > 0 ? 'gigs.setlist.form.list.addAgain' : 'gigs.setlist.form.list.add',
-                      {
-                        name: song.name,
-                        count: playedElsewhere(song.id) + count,
-                      },
-                    )}
+                    status={
+                      song.status === 'IN_PROGRESS' && (
+                        <Chip kind="accent">{t('songs.status.IN_PROGRESS')}</Chip>
+                      )
+                    }
+                    label={[
+                      t(
+                        count > 0
+                          ? 'gigs.setlist.form.list.addAgain'
+                          : 'gigs.setlist.form.list.add',
+                        { name: song.name, count: playedElsewhere(song.id) + count },
+                      ),
+                      song.status === 'IN_PROGRESS' && t('songs.status.IN_PROGRESS'),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                     onPick={() => add(song, undefined, true)}
                   />
                 );

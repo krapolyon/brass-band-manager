@@ -128,6 +128,12 @@ test.describe('writing a setlist', () => {
     }
     expect(sql('SELECT COUNT(*) FROM setlist')).toBe('0');
 
+    // A song in progress is tried in front of an audience (1.2.0, issue #86).
+    const learning = await sissi.post(`/api/gigs/${gigId}/setlists`, {
+      data: { songIds: [toxic, addSong('Seven Nation Army', 'IN_PROGRESS')] },
+    });
+    expect(learning.status()).toBe(201);
+
     const setlistId = addSetlist(gigId, slotId, [toxic]);
     sql(`UPDATE song SET status = 'ABANDONED' WHERE id = ${toxic}`);
     const kept = await sissi.put(`/api/setlists/${setlistId}`, {

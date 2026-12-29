@@ -7,12 +7,20 @@ namespace BrassBand\Http;
 // Tidies a one-line text typed by a member before it is checked and saved:
 // removes invisible control characters, and the spaces of any kind at both
 // ends (including the non-breaking space, which PHP's trim() leaves in place).
+// One invisible character stays: the joiner that makes one emoji of two (a
+// cook is a person and a pan), and only there, so that nothing hides in a
+// nickname (issue #84).
 //
 // FieldErrors checks the cleaned text; save the cleaned text too:
 //
 //   $name = Text::clean($input->name);
 final class Text
 {
+    // U+200D without an emoji on each side. Before it, an emoji may carry the
+    // sign of its colour version (U+FE0F) or a skin tone. The arrow U+2194 is
+    // the one emoji that Unicode files among the mathematical signs.
+    private const LONE_JOINER = '/(?<![\p{So}\x{FE0F}\x{1F3FB}-\x{1F3FF}])\x{200D}|\x{200D}(?![\p{So}\x{2194}])/u';
+
     // The same for a text of several lines (an address): line breaks are kept,
     // each line is tidied, and blank lines at both ends are dropped.
     public static function cleanLines(string $text): string
@@ -24,7 +32,8 @@ final class Text
 
     public static function clean(string $text): string
     {
-        $text = preg_replace('/\p{C}+/u', '', $text) ?? '';
+        $text = preg_replace('/(?:(?!\x{200D})\p{C})+/u', '', $text) ?? '';
+        $text = preg_replace(self::LONE_JOINER, '', $text) ?? '';
 
         return preg_replace('/^[\s\p{Z}]+|[\s\p{Z}]+$/u', '', $text) ?? '';
     }

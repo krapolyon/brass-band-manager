@@ -17,6 +17,7 @@ import { BandSpellingsScreen } from './screens/band/BandSpellingsScreen.tsx';
 import { GigFormScreen } from './screens/gigs/GigFormScreen.tsx';
 import { GigsScreen } from './screens/gigs/GigsScreen.tsx';
 import { LiveSetlistScreen } from './screens/gigs/LiveSetlistScreen.tsx';
+import { OverviewScreen } from './screens/gigs/OverviewScreen.tsx';
 import { SetlistFormScreen } from './screens/gigs/SetlistFormScreen.tsx';
 import { WhoComesScreen } from './screens/gigs/WhoComesScreen.tsx';
 import { HomeScreen } from './screens/home/HomeScreen.tsx';
@@ -58,6 +59,7 @@ export const router = createBrowserRouter([
       { path: '/songs/:id', element: <SongsScreen /> },
       { path: '/songs/:id/edit', element: <SongEditScreen /> },
       { path: '/gigs', element: <GigsScreen /> },
+      { path: '/gigs/overview', element: <OverviewScreen /> },
       { path: '/gigs/new', element: <GigFormScreen /> },
       { path: '/gigs/:id', element: <GigsScreen /> },
       { path: '/gigs/:id/edit', element: <GigFormScreen /> },

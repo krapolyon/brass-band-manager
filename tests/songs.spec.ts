@@ -647,6 +647,15 @@ test.describe('a song', () => {
     await expect(card).not.toHaveAttribute('data-outlined');
   });
 
+  test('a guest rates nothing: no card, and nobody asks (1.2.0, #90)', async ({ page }) => {
+    sql("UPDATE member SET status = 'GUEST' WHERE nickname = 'Zaza'");
+    await asMember(page, 'Zaza');
+    await page.goto(`/songs/${seven}`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Toi et ce morceau' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Tu n’as pas encore noté/ })).toHaveCount(0);
+  });
+
   test('a rating more than a year old is asked again; "Toujours d’accord" confirms it (#44)', async ({
     page,
   }) => {
@@ -1034,6 +1043,45 @@ test.describe('the MIDI player', () => {
     await expect(page.getByText('Mesure 1 sur 4')).toBeVisible();
   });
 
+  test('the tracks of one section share its volume; alone in its section, a track keeps it all (1.2.0, #87)', async ({
+    page,
+    playwright,
+  }) => {
+    // What plugs straight into the output of the page: the volume of each track.
+    await page.addInitScript(() => {
+      const volumes: GainNode[] = [];
+      Object.assign(window, { volumes });
+      const connect = GainNode.prototype.connect;
+      GainNode.prototype.connect = function (this: GainNode, ...to: unknown[]) {
+        if (to[0] instanceof AudioDestinationNode) volumes.push(this);
+        return Reflect.apply(connect, this, to);
+      } as typeof connect;
+    });
+    const loud = () =>
+      page.evaluate(() =>
+        (window as unknown as { volumes: GainNode[] }).volumes.map(
+          (node) => Math.round(node.gain.value * 100) / 100,
+        ),
+      );
+    const play = async () => {
+      await openMidi(page);
+      await page.getByRole('button', { name: 'Lire', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Mettre en pause' })).toBeVisible();
+    };
+    await withScore(playwright, page);
+
+    // Trompette and Souba: two sections, one track each.
+    await play();
+    await expect.poll(async () => (await loud()).filter((one) => one === 1).length).toBe(2);
+
+    // Both in the same section: 1 divided by the square root of 2.
+    sql(`UPDATE instrument SET sectionId = (SELECT * FROM (SELECT sectionId FROM instrument WHERE name = 'Trompette') AS one)
+         WHERE name = 'Souba'`);
+    await page.reload();
+    await play();
+    await expect.poll(async () => (await loud()).filter((one) => one === 0.71).length).toBe(2);
+  });
+
   test('one lane per staff, named after its instrument; a track is cut, the tempo slowed, a range looped', async ({
     page,
     playwright,
@@ -1249,6 +1297,25 @@ test.describe('the Live mode', () => {
       .getByRole('button', { name: 'Live' })
       .click();
   const measure = (page: Page) => page.locator('[data-tile="measure"]');
+
+  test('follows the scheme of the member, light as dark (1.2.0, #85)', async ({ page }) => {
+    await withScore(page);
+    const grounds: string[] = [];
+    for (const colorScheme of ['LIGHT', 'DARK']) {
+      sql(`UPDATE member SET colorScheme = '${colorScheme}' WHERE nickname = 'Sisi'`);
+      await page.reload();
+      await openLive(page);
+      await expect(page.getByRole('dialog', { name: 'Mode live : Hey Ya' })).toBeVisible();
+      // The ground of the mode is the one of the app, not a dark of its own.
+      const { live, app } = await page.locator('.songs-live').evaluate((node) => ({
+        live: getComputedStyle(node).getPropertyValue('--ground'),
+        app: getComputedStyle(document.documentElement).getPropertyValue('--ground'),
+      }));
+      expect(live).toBe(app);
+      grounds.push(live);
+    }
+    expect(grounds[0]).not.toBe(grounds[1]);
+  });
 
   test('without a score, a member is told so and who manages songs is offered to add the MuseScore file', async ({
     page,

@@ -91,7 +91,7 @@ test('four wrong passwords then the right one signs in and resets the count', as
 });
 
 test('only current members can sign in', async ({ playwright, baseURL }) => {
-  const expected = { ACTIVE: 200, POWER_MEMBER: 200, LEFT: 401, INVITED: 401 } as const;
+  const expected = { ACTIVE: 200, POWER_MEMBER: 200, GUEST: 200, LEFT: 401, INVITED: 401 } as const;
 
   for (const [status, code] of Object.entries(expected)) {
     const email = addMember({
@@ -118,6 +118,8 @@ test('each role gives its own permission and nothing more', async ({ playwright,
     MEMBER_MANAGER: ['manageMembers'],
     SONG_MANAGER: ['manageSongs'],
     GIG_MANAGER: ['manageGigs'],
+    // The board manages gigs, and nothing else (1.2.0, issue #91).
+    BOARD: ['manageGigs'],
     SETLIST_MANAGER: ['manageSetlists'],
     QUOTE_MANAGER: ['manageQuotes'],
   };

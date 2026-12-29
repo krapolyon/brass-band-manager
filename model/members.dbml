@@ -1,4 +1,5 @@
 // Domain: Members
+// v1.33 — 2026-12-29 — for 1.2.0, decided by the owner (migration 021): the status GUEST, a member who comes now and then (issue #90); member.isGuestOnArrival, an invitation that leads to GUEST; the role BOARD, which manages gigs as GIG_MANAGER does (issue #91) (dictionary v1.36)
 // v1.32 — 2026-11-07 — for 1.1.0, decided by the owner: member.secondaryInstrumentId, a second instrument the member can bring to a gig; member.proxyMemberId, the one member who may answer gigs for this member ("Peut répondre pour moi"); migration 020 (dictionary v1.34)
 // v1.31 — 2026-11-02 — for 1.1.0, decided by the owner: no change to the tables; a changed email of an invited member cancels their link (dictionary v1.33)
 // v1.30 — 2026-11-01 — for 1.1.0, to validate: no change to the tables; sending an invitation again shows the link, an invited member is edited like a current one (dictionary v1.32)
@@ -71,6 +72,7 @@ Enum memberStatus {
   INVITED [note: 'Created by an admin, has not chosen a password yet. Cannot sign in.']
   ACTIVE [note: 'Plays regularly. Can sign in.']
   POWER_MEMBER [note: 'Was active and plays less: comes to help out on some gigs. Can sign in, answers for gigs and counts in whether a gig is playable, but is not reminded to answer. Set by hand.']
+  GUEST [note: 'Comes now and then: a friend of the band, a player of another band. Can sign in, sees the songs, the gigs and the directory, answers for gigs when they want and counts in whether a gig is playable once they said yes or if needed. Never reminded, not in the directory unless guests are asked for, never asked to rate a song. Set by hand, or by an invitation made for a guest.']
   LEFT [note: 'Has left the band. Cannot sign in; history kept.']
 }
 
@@ -106,10 +108,11 @@ Table member {
   instrumentId integer [not null, ref: > instrument.id, note: 'The instrument the member plays, which gives their section. One per member.']
   secondaryInstrumentId integer [ref: > instrument.id, note: 'A second instrument the member can bring to a gig. Empty for most members. Never the same as instrumentId. Does not change the section of the member.']
   proxyMemberId integer [ref: > member.id, note: '🔒 Personal data — purpose: letting one other member answer gigs for this member ("Peut répondre pour moi"). Chosen by the member alone. Empty for most members.']
-  passwordHash varchar [note: 'Result of PHP password_hash(). Required when the status is ACTIVE or POWER_MEMBER, empty while it is INVITED. Never sent to the front.']
+  passwordHash varchar [note: 'Result of PHP password_hash(). Required when the status is ACTIVE, POWER_MEMBER or GUEST, empty while it is INVITED. Never sent to the front.']
   failedSignInCount integer [not null, default: 0, note: 'Wrong passwords in a row. Back to 0 after a successful sign-in.']
   signInLockedUntil timestamp [note: 'Set after too many wrong passwords in a row: no sign-in is accepted before this instant. Empty otherwise.']
   status memberStatus [not null]
+  isGuestOnArrival boolean [not null, default: false, note: 'True while an INVITED member was invited as a guest: completing the invitation then gives GUEST instead of ACTIVE. Set back to false once the invitation is completed. Never read when the status is changed by hand.']
 
   language varchar [not null, note: 'Locale of the interface for this member, for instance fr. Set from band.defaultLanguage at creation.']
   colorScheme colorScheme [not null, default: 'DARK', note: 'Light or dark interface. DARK for a new member from 0.4.0 (owner, 2026-10-24); the existing members keep their choice']
@@ -144,6 +147,7 @@ Enum role {
   MEMBER_MANAGER [note: 'Creates and edits members, changes their status, creates their password links']
   SONG_MANAGER [note: 'Creates, edits and archives songs and their files']
   GIG_MANAGER [note: 'Creates, edits and cancels gigs']
+  BOARD [note: 'The board of the band. For gigs, holds the same permission as GIG_MANAGER: sees every gig, creates, edits, changes the status, reminds.']
   SETLIST_MANAGER [note: 'Creates and edits the setlists of gigs']
   QUOTE_MANAGER [note: 'Later feature. Manages quotes.']
 }

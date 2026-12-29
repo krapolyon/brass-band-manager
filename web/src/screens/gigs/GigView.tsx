@@ -35,6 +35,7 @@ import { instrumentsOf, useMembers, useSections } from '../../members.ts';
 import { useMe } from '../../session.ts';
 import { useIsTablet } from '../songs/device.ts';
 import { day } from '../songs/format.ts';
+import { AnswerComment } from './AnswerComment.tsx';
 import { AnswerInstrument, declaredInstrument, showsInstrument } from './AnswerInstrument.tsx';
 import { type Attendance, attendanceOf } from './attendance.ts';
 import { AnswerChip, MomentChip, StatusChip } from './chips.tsx';
@@ -369,6 +370,7 @@ export function GigView({ gigId, back, headingLevel = 1 }: Props) {
         </div>
       )}
       {instrumentChoice([single])}
+      {me && <AnswerComment gigId={gig.id} slot={single} memberId={me.id} />}
       {single.ownYesMakesPlayable && showsPlayable(gig) && (
         <Message>
           {t('gigs.gig.yourYesMakesPlayable', {
@@ -465,6 +467,7 @@ export function GigView({ gigId, back, headingLevel = 1 }: Props) {
               onChange={(value) => say(slot.id, value)}
               label={t('gigs.answer.labelFor', { slot: name })}
             />
+            {me && <AnswerComment gigId={gig.id} slot={slot} memberId={me.id} />}
           </GigSlotCard>
         );
       })}
@@ -511,17 +514,22 @@ export function GigView({ gigId, back, headingLevel = 1 }: Props) {
     </Button>
   );
 
-  const whoComes = (slot: GigSlot, collapsed: boolean, title = t('gigs.whoComes.title')) => {
+  // Who comes to a slot, in full whatever the state of the gig (1.2.0, #89).
+  // Once it is past: who came, with nothing left to say of what it lacks.
+  const whoComes = (slot: GigSlot, title = t('gigs.whoComes.title'), canRemind = true) => {
     const who = attendance(slot);
     return (
       <GigSlotWhoComes
+        key={slot.id}
         title={title}
         count={t('gigs.whoComes.yesOf', { yes: who.counts.YES, count: who.memberCount })}
         message={
-          <PlayableMessage slot={slot} names={sectionNames(sections, slot.missingSectionIds)} />
+          moment !== 'past' && (
+            <PlayableMessage slot={slot} names={sectionNames(sections, slot.missingSectionIds)} />
+          )
         }
         reminder={
-          gig.canEdit && isOpen(gig) && who.counts.NONE > 0
+          canRemind && gig.canEdit && isOpen(gig) && who.counts.NONE > 0
             ? {
                 pending: t('gigs.whoComes.pending', { count: who.counts.NONE }),
                 last: lastReminder,
@@ -541,19 +549,36 @@ export function GigView({ gigId, back, headingLevel = 1 }: Props) {
         }
         action={
           <>
-            {remind.isError && <Message kind="danger">{t('gigs.whoComes.remindFailed')}</Message>}
-            <p className="visuallyHidden" role="status">
-              {remind.isSuccess ? t('gigs.whoComes.reminded') : ''}
-            </p>
+            {canRemind && (
+              <>
+                {remind.isError && (
+                  <Message kind="danger">{t('gigs.whoComes.remindFailed')}</Message>
+                )}
+                <p className="visuallyHidden" role="status">
+                  {remind.isSuccess ? t('gigs.whoComes.reminded') : ''}
+                </p>
+              </>
+            )}
             {allAnswers(slot)}
           </>
         }
         headingLevel={cardLevel}
       >
-        {!collapsed && <WhoComesContent attendance={who} ownSectionId={ownSectionId} />}
+        <WhoComesContent attendance={who} ownSectionId={ownSectionId} isPast={moment === 'past'} />
       </GigSlotWhoComes>
     );
   };
+
+  // One block per slot. The reminder is that of the whole gig: with several
+  // slots, it is offered once, under the first that waits for an answer.
+  const firstPending = gig.slots.find((slot) => attendance(slot).counts.NONE > 0);
+  const whoComesEverywhere = gig.slots.map((slot) =>
+    whoComes(
+      slot,
+      slot.name && !single ? t('gigs.whoComes.titleFor', { slot: slot.name }) : undefined,
+      slot.id === (firstPending ?? gig.slots[0])?.id,
+    ),
+  );
 
   // Figma: Gigs / Gig — the Discord card (section 19, 0.3.0, issue #33;
   // section 22, 0.3.2, issue #45): after the infos, for every member who sees
@@ -652,7 +677,7 @@ export function GigView({ gigId, back, headingLevel = 1 }: Props) {
     </GigMeeting>
   );
 
-  // What a gig already over says of its answers.
+  // What a gig that was not played says of its answers.
   const outcome = (title: string, text: string) => (
     <section className="gigs-card" data-gap="small">
       <CardHeading className="textHeading">{title}</CardHeading>
@@ -745,25 +770,16 @@ export function GigView({ gigId, back, headingLevel = 1 }: Props) {
       </>
     );
   } else if (moment === 'past') {
-    const ownAnswer = best?.ownAnswer;
     cards = (
       <>
         <Message>{t('gigs.gig.past')}</Message>
-        {outcome(
-          t('gigs.gig.whoCame'),
-          [
-            t(missing.length === 0 ? 'gigs.gig.whoCameAll' : 'gigs.gig.whoCame', {
-              count: yesOfBest,
-            }),
-            ownAnswer
-              ? t('gigs.gig.yourAnswerWas', {
-                  answer: t(`gigs.answer.${ownAnswer}`).toLocaleLowerCase(language),
-                })
-              : t('gigs.gig.youDidNotAnswer'),
-          ].join(' '),
+        {gig.slots.map((slot) =>
+          whoComes(
+            slot,
+            slot.name ? t('gigs.gig.whoCameFor', { slot: slot.name }) : t('gigs.gig.whoCame'),
+          ),
         )}
         <GigSetlists gig={gig} headingLevel={cardLevel} canGoLive={false} />
-        {allAnswers()}
         {discordCard}
       </>
     );
@@ -778,6 +794,7 @@ export function GigView({ gigId, back, headingLevel = 1 }: Props) {
         )}
         {meeting}
         <GigSetlists gig={gig} headingLevel={cardLevel} canGoLive />
+        {moment === 'inProgress' && whoComesEverywhere}
         {notesCard(t('gigs.gig.notes'))}
         {gig.costumes.length > 0 && (
           <section className="gigs-card">
@@ -816,7 +833,7 @@ export function GigView({ gigId, back, headingLevel = 1 }: Props) {
         {single && proxyCards}
         {ownAnswersCard}
         {!single && proxyCards}
-        {single && whoComes(single, true)}
+        {moment !== 'inProgress' && whoComesEverywhere}
       </>
     );
   } else {
@@ -829,7 +846,7 @@ export function GigView({ gigId, back, headingLevel = 1 }: Props) {
           {single && proxyCards}
           {infos}
         </div>
-        <div className="gigs-column">{whoComes(single, false)}</div>
+        <div className="gigs-column">{whoComes(single)}</div>
       </>
     ) : (
       <>
@@ -934,9 +951,11 @@ function PlayableMessage({ slot, names }: { slot: GigSlot; names: string[] }) {
 function WhoComesContent({
   attendance,
   ownSectionId,
+  isPast = false,
 }: {
   attendance: Attendance;
   ownSectionId?: number;
+  isPast?: boolean;
 }) {
   const { t } = useTranslation();
   const { counts } = attendance;
@@ -989,7 +1008,7 @@ function WhoComesContent({
                 ? t('gigs.whoComes.yourSection', { section: section.name })
                 : section.name
             }
-            members={names || t('gigs.whoComes.nobodyYet')}
+            members={names || t(isPast ? 'gigs.whoComes.nobody' : 'gigs.whoComes.nobodyYet')}
             yesCount={yesCount}
           />
         );

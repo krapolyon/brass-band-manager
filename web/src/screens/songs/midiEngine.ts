@@ -105,6 +105,20 @@ function samplesOf(track: MidiTrack): string {
   return middle < 50 ? 'tuba' : middle < 62 ? 'trombone' : 'trumpet';
 }
 
+/**
+ * How loud each track plays, from 0 to 1, so that a section of several
+ * instruments sounds as one (1.2.0, issue #87; model/songs.md): the tracks of
+ * a section, which often play the same notes, are divided by the square root
+ * of how many they are. A track whose section is not known (null) counts
+ * alone, and a muted one still counts. The square root is a starting value:
+ * this is the one place to change it after listening.
+ */
+export function sectionShares(sectionIds: (number | null)[]): number[] {
+  return sectionIds.map((sectionId) =>
+    sectionId === null ? 1 : 1 / Math.sqrt(sectionIds.filter((id) => id === sectionId).length),
+  );
+}
+
 type Voice = {
   track: MidiTrack;
   volume: GainNode;
@@ -142,6 +156,8 @@ export class MidiEngine {
   private loop: Loop | null = null;
   private mutedVolume = 0;
   private readonly muted: boolean[];
+  /** What sectionShares() gives; 1 for every track until the sections are known. */
+  private shares: number[];
   // The member asked to play, and the sounds are not there yet.
   private wanted = false;
   private disposed = false;
@@ -157,6 +173,7 @@ export class MidiEngine {
   constructor(private readonly song: MidiSong) {
     this.end = song.measures[song.measures.length - 1] ?? 0;
     this.muted = song.tracks.map(() => false);
+    this.shares = song.tracks.map(() => 1);
     document.addEventListener('visibilitychange', this.leave);
   }
 
@@ -193,7 +210,7 @@ export class MidiEngine {
   private voicesOn(context: AudioContext): Voice[] {
     return this.song.tracks.map((track, index) => {
       const volume = context.createGain();
-      volume.gain.value = this.muted[index] ? this.mutedVolume : 1;
+      volume.gain.value = this.volumeOf(index);
       volume.connect(context.destination);
       const instrument = Soundfont(context, {
         instrumentUrl: `${SAMPLES}/${samplesOf(track)}-mp3.js`,
@@ -403,12 +420,24 @@ export class MidiEngine {
     });
   }
 
+  /** The share of each track within its section (sectionShares). */
+  setShares(shares: number[]): void {
+    this.shares = shares;
+    this.voices.forEach((_, index) => {
+      this.applyVolume(index);
+    });
+  }
+
+  /** The share of the track in its section, then the volume of the cut tracks. */
+  private volumeOf(index: number): number {
+    return (this.shares[index] ?? 1) * (this.muted[index] ? this.mutedVolume : 1);
+  }
+
   private applyVolume(index: number): void {
     const gain = this.voices[index]?.volume.gain;
     if (!gain || !this.context) return;
-    const to = this.muted[index] ? this.mutedVolume : 1;
     gain.cancelScheduledValues(this.context.currentTime);
-    gain.setTargetAtTime(to, this.context.currentTime, FADE_SECONDS);
+    gain.setTargetAtTime(this.volumeOf(index), this.context.currentTime, FADE_SECONDS);
   }
 
   private startFrom(tick: number): void {

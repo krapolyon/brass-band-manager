@@ -95,8 +95,8 @@ final class ForgotPasswordAction
         // Found by the hash of the email, which is encrypted (PersonalData).
         [$where, $values] = $byEmail;
         $member = $this->database->fetchAssociative(
-            "SELECT id, email, language FROM member WHERE {$where} AND status IN (?, ?) FOR UPDATE",
-            [...$values, ...AccessRules::SIGN_IN_STATUSES],
+            "SELECT id, email, language FROM member WHERE {$where} AND status IN (" . AccessRules::SIGN_IN_STATUSES_SQL . ') FOR UPDATE',
+            $values,
         );
         $member = $member === false ? false : $this->personal->opened($member);
         // The database compares addresses without regard to accents: "é" is

@@ -9,14 +9,14 @@ import { MemberTable } from '../../components/MemberTable.tsx';
 import { Message } from '../../components/Message.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
 import { SwitchRow } from '../../components/SwitchRow.tsx';
-import { instrumentsOf, type Member, useMembers, useSections } from '../../members.ts';
+import { instrumentsOf, isCurrent, type Member, useMembers, useSections } from '../../members.ts';
 import { useMe } from '../../session.ts';
 import { AppLayout } from '../AppLayout.tsx';
 import { type CreatedLink, LinkPanel, takeHandedOver } from './LinkPanel.tsx';
 import { displayStatus, rolesInWords } from './manage.ts';
 import './members.css';
 
-const filters = ['all', 'powerMembers', 'invited'] as const;
+const filters = ['all', 'powerMembers', 'guests', 'invited'] as const;
 type Filter = (typeof filters)[number];
 
 // Figma: Members / Manage — list, and its table on a desktop. Every member
@@ -42,6 +42,7 @@ export function ManageListScreen() {
     .filter((member) => {
       if (member.status === 'LEFT') return withFormer && filter === 'all';
       if (filter === 'powerMembers') return member.status === 'POWER_MEMBER';
+      if (filter === 'guests') return member.status === 'GUEST';
       if (filter === 'invited') return member.status === 'INVITED';
       return true;
     })
@@ -69,12 +70,17 @@ export function ManageListScreen() {
     return undefined;
   };
 
+  // "2 power members et 1 guest".
+  const among = new Intl.ListFormat(i18n.language).format(
+    [
+      count('POWER_MEMBER') > 0 && t('manage.count.powerMembers', { count: count('POWER_MEMBER') }),
+      count('GUEST') > 0 && t('manage.count.guests', { count: count('GUEST') }),
+    ].filter((part) => part !== false),
+  );
   const subtitle = members.isSuccess
     ? [
-        t('manage.count.members', { count: count('ACTIVE') + count('POWER_MEMBER') }) +
-          (count('POWER_MEMBER') > 0
-            ? t('manage.count.powerMembers', { count: count('POWER_MEMBER') })
-            : '') +
+        t('manage.count.members', { count: all.filter(isCurrent).length }) +
+          (among ? t('manage.count.among', { among }) : '') +
           '.',
         [
           count('INVITED') > 0 && t('manage.count.invited', { count: count('INVITED') }),
@@ -115,7 +121,7 @@ export function ManageListScreen() {
       >
         {members.isError && <Message kind="danger">{t('errors.unreachable')}</Message>}
         <div className="members-controls">
-          {/* One choice among three: a group of radio buttons to a screen reader. */}
+          {/* One choice among four: a group of radio buttons to a screen reader. */}
           <div className="members-filters" role="radiogroup" aria-label={t('manage.filter.label')}>
             {filters.map((value) => (
               <Button
@@ -176,6 +182,9 @@ export function ManageListScreen() {
                             ? t('member.status.POWER_MEMBER')
                             : undefined
                         }
+                        guestLabel={
+                          member.status === 'GUEST' ? t('member.status.GUEST') : undefined
+                        }
                         roleLabel={member.roles.length > 0 ? rolesInWords(member, t) : undefined}
                         status={chip(member)}
                         muted={member.status === 'LEFT'}
@@ -207,9 +216,9 @@ export function ManageListScreen() {
                       status:
                         status === 'ACTIVE' ? (
                           t('member.status.ACTIVE')
-                        ) : status === 'POWER_MEMBER' ? (
-                          <Chip kind="accent" icon="Biceps">
-                            {t('member.status.POWER_MEMBER')}
+                        ) : status === 'POWER_MEMBER' || status === 'GUEST' ? (
+                          <Chip kind="accent" icon={status === 'GUEST' ? 'Ticket' : 'Biceps'}>
+                            {t(`member.status.${status}`)}
                           </Chip>
                         ) : status === 'EXPIRED' ? (
                           <Chip kind="danger" icon="Alert">

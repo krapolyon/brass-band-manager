@@ -25,7 +25,7 @@ type Props = {
   newLabel?: string;
   /** Figma: "New text": "Proposé hier". */
   newText?: string;
-  /** Figma: "Show answers". The four answers under the card, on the home screen. */
+  /** Figma: "Show answers". The four answers under the card, on the home screen and in the list. */
   showAnswers?: boolean;
   /** The nested Attendance/Choices, Small. */
   answers?: ReactNode;
@@ -35,6 +35,8 @@ type Props = {
    * whoever lists it.
    */
   to?: string;
+  /** With `to`: the gig open beside the list, said to screen readers. */
+  current?: boolean;
 };
 
 // Figma: Gig/Card. A gig in the list: its own card. The link that opens the
@@ -57,6 +59,7 @@ export function GigCard({
   showAnswers = false,
   answers,
   to,
+  current = false,
 }: Props) {
   const card = (
     <>
@@ -97,7 +100,7 @@ export function GigCard({
   }
   return (
     <div className="GigCard" data-state={state}>
-      <Link className="GigCard-link" to={to}>
+      <Link className="GigCard-link" to={to} aria-current={current ? 'true' : undefined}>
         {card}
       </Link>
       {showAnswers && <div className="GigCard-answers">{answers}</div>}
