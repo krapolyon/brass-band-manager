@@ -13,6 +13,7 @@
     "A song in progress can be added to a setlist, marked as such in the list of songs. The generator never proposes one.": "Un morceau en montage peut être ajouté à une setlist ; la liste des morceaux le signale. Le générateur n’en propose jamais.",
     "In the MIDI player, a section of several instruments no longer covers the others: its tracks share their volume.": "Dans le lecteur MIDI, un pupitre de plusieurs instruments ne couvre plus les autres : ses pistes se partagent le volume.",
     "The Live mode follows the light or dark appearance.": "Le mode live suit l’apparence claire ou sombre.",
+    "A file dropped on a song is no longer left out when the song is saved right after: “Enregistrer” waits until the app has recognised it.": "Un fichier déposé sur un morceau n’est plus oublié quand on enregistre juste après : « Enregistrer » attend que l’app l’ait reconnu.",
     "Emojis made of several (a profession, a family) are no longer cut in two when saved.": "Les emojis composés (un métier, une famille) ne sont plus coupés en deux à l’enregistrement."
   },
   "1.1.0": {

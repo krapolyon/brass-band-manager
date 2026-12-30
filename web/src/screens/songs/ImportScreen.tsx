@@ -58,6 +58,9 @@ export function ImportScreen() {
   const refusal = useRefusal();
   const [step, setStep] = useState<1 | 2>(1);
   const [dropped, setDropped] = useState<DroppedFile[]>([]);
+  // How many drops wait for the server to say where their files go: the next
+  // step waits for them.
+  const [placing, setPlacing] = useState(0);
   const [draft, setDraft] = useState<SongDraft | null>(null);
   const [errors, setErrors] = useState<SongErrors>({});
   const [correcting, setCorrecting] = useState<DroppedFile | null>(null);
@@ -105,12 +108,15 @@ export function ImportScreen() {
         : '';
 
   const drop = async (files: File[]) => {
+    setPlacing((count) => count + 1);
     try {
       const added = await placeFiles(files);
       setDropped((current) => withDropped(current, added));
       setState('idle');
     } catch {
       setState('failed');
+    } finally {
+      setPlacing((count) => count - 1);
     }
   };
   // Gives a part its instrument: asked by a question, or corrected by hand.
@@ -381,7 +387,7 @@ export function ImportScreen() {
                   }
             }
           >
-            <Button disabled={!canContinue} onClick={toRecord}>
+            <Button disabled={!canContinue || placing > 0} onClick={toRecord}>
               {t('songs.import.continue')}
             </Button>
             <span className="songs-desktopOnly">

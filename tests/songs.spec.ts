@@ -2420,6 +2420,52 @@ test.describe('who manages songs', () => {
     await sisi.dispose();
   });
 
+  test('a song is not saved while a dropped file is still being placed: the file is never left out (1.2.0)', async ({
+    page,
+  }) => {
+    // The server takes its time to say where each file goes.
+    let answer = () => {};
+    const slow = async () => {
+      const wait = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      await page.route('**/api/songs/fileNames', async (route) => {
+        await wait;
+        await route.continue();
+      });
+    };
+    const part = { name: 'Seven tp.pdf', mimeType: 'application/pdf', buffer: readablePdf() };
+    await asMember(page, 'Sisi');
+
+    // The form of a song.
+    await slow();
+    await page.goto(`/songs/${seven}/edit`);
+    const save = page.getByRole('button', { name: 'Enregistrer', exact: true });
+    await expect(save).toBeEnabled();
+    await page.locator('input[type=file]').setInputFiles([part]);
+    await expect(save).toBeDisabled();
+    answer();
+    await expect(save).toBeEnabled();
+    const sent = page.waitForRequest(
+      (request) => request.method() === 'PUT' && request.url().includes(`/songs/${seven}/parts/`),
+    );
+    await save.click();
+    await sent;
+    await expect(page).toHaveURL(`/songs/${seven}`);
+
+    // The import: a file is there already, a second one is on its way.
+    await page.unroute('**/api/songs/fileNames');
+    await page.goto('/songs/new');
+    const next = page.getByRole('button', { name: 'Continuer' });
+    await page.locator('input[type=file]').setInputFiles([part]);
+    await expect(next).toBeEnabled();
+    await slow();
+    await page.locator('input[type=file]').setInputFiles([{ ...part, name: 'Seven Souba.pdf' }]);
+    await expect(next).toBeDisabled();
+    answer();
+    await expect(next).toBeEnabled();
+  });
+
   test('“Ne pas prévenir la fanfare”: the files of that save notify nobody; the switch is off again next time (1.1.0)', async ({
     page,
     playwright,
