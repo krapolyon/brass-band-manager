@@ -43,6 +43,8 @@ test('added once answered, edited, kept when the answer changes, deleted after a
   const answers = page.getByRole('radiogroup', { name: 'Ta réponse' });
   const add = page.getByRole('button', { name: 'Ajouter un commentaire' });
   await expect(answers).toBeVisible();
+  // Under the answer; "Qui vient" lists it too.
+  const own = page.locator('.AttendanceComment');
   // Nothing to comment before an answer.
   await expect(add).toHaveCount(0);
   await answers.getByRole('radio', { name: 'Peut-être', exact: true }).click();
@@ -56,7 +58,7 @@ test('added once answered, edited, kept when the answer changes, deleted after a
   await field.fill('Je sors du boulot à 18 h 🎺');
   await sheet.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(sheet).toHaveCount(0);
-  await expect(page.getByText('Je sors du boulot à 18 h 🎺')).toBeVisible();
+  await expect(own).toHaveText('Je sors du boulot à 18 h 🎺');
   await expect(add).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Modifier le commentaire' })).toBeFocused();
   expect(commentOf('Zaza', slotId)).toBe('Je sors du boulot à 18 h 🎺');
@@ -64,7 +66,7 @@ test('added once answered, edited, kept when the answer changes, deleted after a
   // Another answer keeps it.
   await answers.getByRole('radio', { name: 'Non', exact: true }).click();
   await expect(answers.getByRole('radio', { name: 'Non', exact: true })).toBeChecked();
-  await expect(page.getByText('Je sors du boulot à 18 h 🎺')).toBeVisible();
+  await expect(own).toHaveText('Je sors du boulot à 18 h 🎺');
 
   // Edited: Enter saves, it is one line.
   await page.getByRole('button', { name: 'Modifier le commentaire' }).click();
@@ -72,7 +74,7 @@ test('added once answered, edited, kept when the answer changes, deleted after a
   await field.fill('En vacances.');
   await field.press('Enter');
   await expect(sheet).toHaveCount(0);
-  await expect(page.getByText('En vacances.')).toBeVisible();
+  await expect(own).toHaveText('En vacances.');
 
   // Deleted: asked first.
   await page.getByRole('button', { name: 'Supprimer le commentaire' }).click();
@@ -171,8 +173,54 @@ test('once the gig is past, it is read and no longer edited', async ({ page }) =
   await asMember(page, 'Zaza');
   await page.goto(`/gigs/${gigId}`);
   await expect(page.getByRole('heading', { name: 'Qui est venu' })).toBeVisible();
+  await expect(page.locator('.AnswerComments')).toContainText('Avec le camion.');
   await expect(page.getByRole('button', { name: /commentaire/ })).toHaveCount(0);
   await page.goto(`/gigs/${gigId}/answers`);
   await expect(page.getByText('Avec le camion.')).toBeVisible();
   await expect(page.getByRole('button', { name: /commentaire/ })).toHaveCount(0);
+});
+
+test('“Qui vient” lists the comments under the sections: who wrote, then what', async ({
+  page,
+}) => {
+  const { gigId, slotId } = addGig('Vide-grenier', { startsOn: day(10) });
+  answerOf('Lulu', slotId, 'MAYBE');
+  answerOf('Gigi', slotId, 'NO');
+  answerOf('Zaza', slotId, 'YES');
+  await asMember(page, 'Zaza');
+  await page.goto(`/gigs/${gigId}`);
+  const block = page.locator('.GigSlotWhoComes');
+  await expect(block.getByRole('heading', { name: 'Qui vient' })).toBeVisible();
+  // Nobody wrote: no block.
+  await expect(block.getByRole('heading', { name: 'Commentaires' })).toHaveCount(0);
+
+  comment(slotId, 'Lulu', 'J’attends des news pour savoir');
+  comment(slotId, 'Gigi', 'En vacances');
+  await page.reload();
+  await expect(block.getByRole('heading', { name: 'Commentaires' })).toBeVisible();
+  const lines = block.locator('.AnswerComments').getByRole('listitem');
+  await expect(lines).toHaveCount(2);
+  await expect(lines.filter({ hasText: 'Lulu' })).toContainText('J’attends des news pour savoir');
+  // A "no" may say why, as any answer.
+  await expect(lines.filter({ hasText: 'Gigi' })).toContainText('En vacances');
+});
+
+test('with several slots, the panel of a slot lists its own comments', async ({ page }) => {
+  const { gigId, slotIds } = addGig('Fête des Lumières', {
+    startsOn: day(40),
+    endsOn: day(41),
+    slots: ['Samedi', 'Dimanche'],
+  });
+  for (const slotId of slotIds) answerOf('Lulu', slotId, 'YES');
+  comment(slotIds[1] as number, 'Lulu', 'Je pars à 16 h.');
+  await asMember(page, 'Zaza');
+  await page.goto(`/gigs/${gigId}`);
+  const open = page.getByRole('button', { name: '1 oui' });
+  await open.nth(1).click();
+  const panel = page.getByRole('dialog', { name: 'Qui vient · Dimanche' });
+  await expect(panel.locator('.AnswerComments')).toContainText('Je pars à 16 h.');
+  await page.keyboard.press('Escape');
+  await open.nth(0).click();
+  await expect(page.getByRole('dialog', { name: 'Qui vient · Samedi' })).toBeVisible();
+  await expect(page.locator('.AnswerComments')).toHaveCount(0);
 });

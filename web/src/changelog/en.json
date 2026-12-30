@@ -21,7 +21,7 @@
       },
       {
         "kind": "added",
-        "text": "A comment of 140 characters can be left with an answer to a gig, for each slot. The whole band reads it, and nobody is notified."
+        "text": "A comment of 140 characters can be left with an answer to a gig, for each slot. The whole band reads it in “Qui vient”, and nobody is notified."
       },
       {
         "kind": "added",
@@ -38,6 +38,10 @@
       {
         "kind": "added",
         "text": "A status “Guest”, in line with the statutes of the band: no reminder to answer, out of the directory and of who comes by default, no rating of songs."
+      },
+      {
+        "kind": "changed",
+        "text": "The directory shows active members and power members. “Actifs”, “Power members” and “Guests” each show those members alone, one filter at a time."
       },
       {
         "kind": "added",

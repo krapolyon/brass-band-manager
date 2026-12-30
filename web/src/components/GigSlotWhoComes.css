@@ -112,3 +112,32 @@
 .GigSlotWhoComes-reminder p .textCaption {
   color: var(--textMuted);
 }
+
+.AnswerComments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceSm);
+  padding-top: var(--spaceSm);
+  border-top: var(--borderWidth) solid var(--border);
+}
+
+.AnswerComments :is(h3, h4) {
+  margin: 0;
+  color: var(--textMuted);
+}
+
+.AnswerComments ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceSm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.AnswerComments li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}

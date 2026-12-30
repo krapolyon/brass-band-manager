@@ -8,7 +8,7 @@ What changes in the app, version after version. This file is written by
 ### Added
 
 - The list of gigs lets you answer a gig directly, without opening it, as on the home screen.
-- A comment of 140 characters can be left with an answer to a gig, for each slot. The whole band reads it, and nobody is notified.
+- A comment of 140 characters can be left with an answer to a gig, for each slot. The whole band reads it in “Qui vient”, and nobody is notified.
 - The slots of a gig are put in order by dragging them, or with Alt and the arrow keys.
 - An overview of the gigs to come (“Vue d’ensemble”), for the board: where each one stands, with “Valider” and “Relancer” on the spot.
 - A role “Bureau” (the board): it allows managing the gigs.
@@ -20,6 +20,7 @@ What changes in the app, version after version. This file is written by
 - The home screen was reviewed: the new songs no longer cover the gigs, they are at the bottom. The next 3 gigs come first, then the gigs without an answer. As long as some gigs have no answer, an alert leads straight to that section.
 - In the list of gigs, “Annulés” and “Passés” show only those gigs, one filter at a time; the past gigs are sorted from the latest to the oldest.
 - Who comes shows in full on every gig: confirmed, in progress, and past (“Qui est venu”).
+- The directory shows active members and power members. “Actifs”, “Power members” and “Guests” each show those members alone, one filter at a time.
 - In the MIDI player, a section of several instruments no longer covers the others: its tracks share their volume.
 - The Live mode follows the light or dark appearance.
 

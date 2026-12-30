@@ -87,3 +87,35 @@ export function AnswerShares({ shares }: { shares: AnswerShare[] }) {
     </div>
   );
 }
+
+export type AnswerCommentLine = { memberId: number; nickname: string; text: string };
+
+// The comments left with the answers to a slot (1.2.0, #68), under the
+// sections: who wrote, then what. Asked for by the owner on 2026-12-30, to be
+// drawn in Figma. Nothing when nobody wrote anything.
+export function AnswerComments({
+  title,
+  comments,
+  headingLevel,
+}: {
+  title: string;
+  comments: AnswerCommentLine[];
+  headingLevel: 3 | 4;
+}) {
+  if (comments.length === 0) return null;
+  const Heading = `h${headingLevel}` as const;
+
+  return (
+    <div className="AnswerComments">
+      <Heading className="textLabel">{title}</Heading>
+      <ul>
+        {comments.map((comment) => (
+          <li key={comment.memberId}>
+            <span className="textBodyStrong">{comment.nickname}</span>
+            <span className="textBody">{comment.text}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

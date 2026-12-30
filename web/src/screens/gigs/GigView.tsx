@@ -14,7 +14,11 @@ import { GigMeeting } from '../../components/GigMeeting.tsx';
 import { GigMeetingMap } from '../../components/GigMeetingMap.tsx';
 import { GigPicture } from '../../components/GigPicture.tsx';
 import { GigSlotCard } from '../../components/GigSlotCard.tsx';
-import { AnswerShares, GigSlotWhoComes } from '../../components/GigSlotWhoComes.tsx';
+import {
+  AnswerComments,
+  AnswerShares,
+  GigSlotWhoComes,
+} from '../../components/GigSlotWhoComes.tsx';
 import { IconButton } from '../../components/IconButton.tsx';
 import { MemberMention } from '../../components/MemberMention.tsx';
 import { Message } from '../../components/Message.tsx';
@@ -564,7 +568,12 @@ export function GigView({ gigId, back, headingLevel = 1 }: Props) {
         }
         headingLevel={cardLevel}
       >
-        <WhoComesContent attendance={who} ownSectionId={ownSectionId} isPast={moment === 'past'} />
+        <WhoComesContent
+          attendance={who}
+          ownSectionId={ownSectionId}
+          isPast={moment === 'past'}
+          commentsLevel={cardLevel === 2 ? 3 : 4}
+        />
       </GigSlotWhoComes>
     );
   };
@@ -947,15 +956,19 @@ function PlayableMessage({ slot, names }: { slot: GigSlot; names: string[] }) {
   );
 }
 
-// The share of answers and one row per section: the content of GigSlot/WhoComes.
+// The share of answers, one row per section, then the comments: the content of
+// GigSlot/WhoComes.
 function WhoComesContent({
   attendance,
   ownSectionId,
   isPast = false,
+  commentsLevel = 3,
 }: {
   attendance: Attendance;
   ownSectionId?: number;
   isPast?: boolean;
+  /** The level of the heading of the comments: under the one of the slot. */
+  commentsLevel?: 3 | 4;
 }) {
   const { t } = useTranslation();
   const { counts } = attendance;
@@ -1013,6 +1026,15 @@ function WhoComesContent({
           />
         );
       })}
+      <AnswerComments
+        title={t('gigs.whoComes.comments')}
+        headingLevel={commentsLevel}
+        comments={attendance.sections.flatMap(({ attendees }) =>
+          attendees.flatMap(({ memberId, nickname, comment }) =>
+            comment ? [{ memberId, nickname, text: comment }] : [],
+          ),
+        )}
+      />
     </>
   );
 }
