@@ -26,6 +26,7 @@ What changes in the app, version after version. This file is written by
 
 ### Fixed
 
+- A file dropped on a song is no longer left out when the song is saved right after: “Enregistrer” waits until the app has recognised it.
 - Emojis made of several (a profession, a family) are no longer cut in two when saved.
 
 ## 1.1.0 — 2026-11-01

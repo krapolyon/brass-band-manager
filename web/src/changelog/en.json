@@ -57,6 +57,10 @@
       },
       {
         "kind": "fixed",
+        "text": "A file dropped on a song is no longer left out when the song is saved right after: “Enregistrer” waits until the app has recognised it."
+      },
+      {
+        "kind": "fixed",
         "text": "Emojis made of several (a profession, a family) are no longer cut in two when saved."
       }
     ]

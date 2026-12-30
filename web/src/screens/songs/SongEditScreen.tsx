@@ -73,6 +73,9 @@ export function SongEditScreen() {
   const [dropped, setDropped] = useState<DroppedFile[]>([]);
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
   const [refused, setRefused] = useState<string[]>([]);
+  // How many drops wait for the server to say where their files go. Saving
+  // waits for them: a file not placed yet would be left out without a word.
+  const [placing, setPlacing] = useState(0);
   const [isDeleting, setDeleting] = useState(false);
   // "Ne pas prévenir la fanfare": the files of this save notify nobody.
   const [isQuiet, setQuiet] = useState(false);
@@ -105,10 +108,11 @@ export function SongEditScreen() {
   const data = song.data;
   const pending = dropped.filter(isPlaced);
   const drop = async (files: File[]) => {
+    setPlacing((count) => count + 1);
     try {
       const placed = await placeFiles(files);
       const next = withDropped(dropped, placed);
-      setDropped(next);
+      setDropped((current) => withDropped(current, placed));
       // A MIDI file among them proposes the length of the song, at the tempo
       // of the band; a length already there, saved or typed, stays.
       const bpm = Number(draft?.bpm) || data?.bpm || null;
@@ -133,6 +137,8 @@ export function SongEditScreen() {
       );
     } catch {
       setState('failed');
+    } finally {
+      setPlacing((count) => count - 1);
     }
   };
 
@@ -207,7 +213,7 @@ export function SongEditScreen() {
               pending.length > 0 ? { kind: 'info', text: t('songs.edit.savedNote') } : undefined
             }
           >
-            <Button type="submit" disabled={state === 'saving' || !draft}>
+            <Button type="submit" disabled={state === 'saving' || placing > 0 || !draft}>
               {t('songs.edit.save')}
             </Button>
             <span className="songs-desktopOnly">
