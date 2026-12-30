@@ -1,10 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api.ts';
 import { type AttendanceAnswer, AttendanceChoices } from '../../components/AttendanceChoices.tsx';
 import { Message } from '../../components/Message.tsx';
 import type { Gig, GigSlot, ProxyMember } from '../../gigs.ts';
 import type { Section } from '../../members.ts';
+import { AnswerComment } from './AnswerComment.tsx';
 import { AnswerInstrument, declaredInstrument, showsInstrument } from './AnswerInstrument.tsx';
 
 type Props = {
@@ -64,18 +66,27 @@ export function ProxyAnswerCard({ gig, member, sections, headingLevel }: Props) 
         </Heading>
       </div>
       {gig.slots.map((slot) => (
-        <AttendanceChoices
-          key={slot.id}
-          size={isSingle ? 'large' : 'small'}
-          answer={answerOf(slot)}
-          onChange={(value) => answer.mutate({ slotId: slot.id, value, instrument: instrumentId })}
-          label={
-            isSingle
-              ? t('gigs.whoComes.answerOf', { nickname: member.nickname })
-              : `${t('gigs.whoComes.answerOf', { nickname: member.nickname })} · ${slot.name ?? t('gigs.gig.onlySlot')}`
-          }
-          disabled={answer.isPending}
-        />
+        <Fragment key={slot.id}>
+          <AttendanceChoices
+            size={isSingle ? 'large' : 'small'}
+            answer={answerOf(slot)}
+            onChange={(value) =>
+              answer.mutate({ slotId: slot.id, value, instrument: instrumentId })
+            }
+            label={
+              isSingle
+                ? t('gigs.whoComes.answerOf', { nickname: member.nickname })
+                : `${t('gigs.whoComes.answerOf', { nickname: member.nickname })} · ${slot.name ?? t('gigs.gig.onlySlot')}`
+            }
+            disabled={answer.isPending}
+          />
+          <AnswerComment
+            gigId={gig.id}
+            slot={slot}
+            memberId={member.id}
+            nickname={member.nickname}
+          />
+        </Fragment>
       ))}
       {answered && showsInstrument(member, answers) && (
         <AnswerInstrument

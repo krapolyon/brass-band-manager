@@ -30,7 +30,7 @@ function mapsAddress(place: string): string {
 
 // Figma: Members / Directory, and the member sheet opened from a card. The
 // directory of the band: active members by default, in alphabetical order of
-// the nickname. Two filters, both off when the screen opens
+// the nickname. Three filters, all off when the screen opens
 // (model/members.md, "Display").
 export function DirectoryScreen() {
   const { t, i18n } = useTranslation();
@@ -40,6 +40,7 @@ export function DirectoryScreen() {
   const sections = useSections();
   const [isMySection, setMySection] = useState(false);
   const [withPowerMembers, setPowerMembers] = useState(false);
+  const [withGuests, setGuests] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
 
   const instruments = instrumentsOf(sections.data);
@@ -52,7 +53,9 @@ export function DirectoryScreen() {
   const shown = (members.data ?? [])
     .filter(
       (member) =>
-        member.status === 'ACTIVE' || (withPowerMembers && member.status === 'POWER_MEMBER'),
+        member.status === 'ACTIVE' ||
+        (withPowerMembers && member.status === 'POWER_MEMBER') ||
+        (withGuests && member.status === 'GUEST'),
     )
     .filter((member) => !isMySection || instrumentOf(member)?.sectionId === mySection?.sectionId)
     .sort((a, b) => a.nickname.localeCompare(b.nickname, i18n.language));
@@ -63,8 +66,15 @@ export function DirectoryScreen() {
   const subtitle = members.isSuccess
     ? isMySection
       ? t('directory.mySection', { count: shown.length, section: mySection?.sectionName ?? '' })
-      : withPowerMembers
-        ? t('directory.withPowerMembers', { count: shown.length })
+      : withPowerMembers || withGuests
+        ? t(
+            withPowerMembers && withGuests
+              ? 'directory.withBoth'
+              : withGuests
+                ? 'directory.withGuests'
+                : 'directory.withPowerMembers',
+            { count: shown.length },
+          )
         : t(hasPointer ? 'directory.allWithPointer' : 'directory.all', { count: shown.length })
     : undefined;
 
@@ -94,6 +104,9 @@ export function DirectoryScreen() {
             <FilterChip pressed={withPowerMembers} onChange={setPowerMembers}>
               {t('directory.filterPowerMembers')}
             </FilterChip>
+            <FilterChip pressed={withGuests} onChange={setGuests}>
+              {t('directory.filterGuests')}
+            </FilterChip>
           </>
         }
       >
@@ -112,6 +125,7 @@ export function DirectoryScreen() {
                 powerMemberLabel={
                   member.status === 'POWER_MEMBER' ? t('member.status.POWER_MEMBER') : undefined
                 }
+                guestLabel={member.status === 'GUEST' ? t('member.status.GUEST') : undefined}
                 onPress={() => setOpenId(member.id)}
               />
             </li>
@@ -159,9 +173,9 @@ function MemberSheet({ member, instrument, sectionIcon }: SheetProps) {
         sectionIcon={sectionIcon}
         photoUrl={member.photoUrl}
         status={
-          member.status === 'POWER_MEMBER' && (
-            <Chip kind="accent" icon="Biceps">
-              {t('member.status.POWER_MEMBER')}
+          (member.status === 'POWER_MEMBER' || member.status === 'GUEST') && (
+            <Chip kind="accent" icon={member.status === 'GUEST' ? 'Ticket' : 'Biceps'}>
+              {t(`member.status.${member.status}`)}
             </Chip>
           )
         }

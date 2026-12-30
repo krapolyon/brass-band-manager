@@ -16,4 +16,6 @@ enum Role: string
     case GIG_MANAGER = 'GIG_MANAGER';
     case SETLIST_MANAGER = 'SETLIST_MANAGER';
     case QUOTE_MANAGER = 'QUOTE_MANAGER';
+    // The board of the band (1.2.0): what it grants is in Permission.
+    case BOARD = 'BOARD';
 }

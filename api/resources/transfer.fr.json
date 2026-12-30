@@ -3,6 +3,7 @@
     "memberStatus": {
       "ACTIVE": "Actif",
       "POWER_MEMBER": "Power member",
+      "GUEST": "Guest",
       "LEFT": "Parti"
     },
     "role": {
@@ -10,6 +11,7 @@
       "MEMBER_MANAGER": "Gère les fanfarons",
       "SONG_MANAGER": "Gère les morceaux",
       "GIG_MANAGER": "Gère les plans",
+      "BOARD": "Bureau",
       "SETLIST_MANAGER": "Gère les setlists"
     },
     "songStatus": {

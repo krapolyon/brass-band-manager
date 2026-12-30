@@ -27,7 +27,8 @@
   color: var(--textMuted);
 }
 
-.MemberRow-mark[data-kind="power"] {
+.MemberRow-mark[data-kind="power"],
+.MemberRow-mark[data-kind="guest"] {
   color: var(--accentText);
 }
 

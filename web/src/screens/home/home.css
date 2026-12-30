@@ -4,7 +4,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--spaceMd);
+  gap: var(--spaceXl);
 }
 
 /* The mini-player floats above the tab bar: the list keeps its height free. */
@@ -29,8 +29,27 @@
   padding-inline: var(--spaceXs);
 }
 
-/* The title takes the focus when the card just answered for leaves the list. */
-.home-gigs > h2:focus {
+/* The title of the gigs without an answer, and how many they are. */
+.home-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spaceXs);
+  padding-inline: var(--spaceXs);
+}
+
+.home-heading h2 {
+  flex: 1;
+  margin: 0;
+}
+
+/* A title takes the focus when the card just answered for leaves its list, or
+   from the button of the alert: it stops under the notch, with some air. */
+.home-gigs h2 {
+  scroll-margin-top: calc(env(safe-area-inset-top) + var(--spaceMd));
+}
+
+.home-gigs h2:focus {
   outline: none;
 }
 
@@ -70,28 +89,44 @@
   color: var(--textMuted);
 }
 
-/* The latest songs: pinned above the tab bar (its 68, what it keeps under
-   itself, and 8 of air), 12 from the sides as the tab bar is; the list
-   scrolls under them. At the end of the list they stay where they are
-   pinned: the 16 that the content keeps free beyond are given back. On a
-   screen shorter than the window they sit at its bottom. */
-.home-latest {
-  position: sticky;
-  bottom: calc(4.25rem + max(var(--spaceSm), env(safe-area-inset-bottom)) + var(--spaceXs));
-  z-index: 1;
-  margin: auto calc(var(--spaceSm) - var(--spaceMd)) calc(-1 * var(--spaceMd));
+/* The latest songs: one sheet, its two groups each under its name. */
+.home-songs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceSm);
 }
 
-/* Tablet: the cards two by two, each keeping its own height; the latest
-   songs as wide as the tab bar, centred. */
-@media (min-width: 768px) {
-  .home-latest {
-    width: 100%;
-    max-width: 30rem; /* 480 */
-    margin-inline: auto;
-  }
+.home-songs > h2 {
+  margin: 0;
+  padding-inline: var(--spaceXs);
 }
 
+.home-songsCard,
+.home-songsCard > ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceXxs);
+}
+
+.home-songsCard {
+  padding: var(--spaceXs);
+  border-radius: var(--radiusLg);
+  background: var(--sheet);
+}
+
+.home-songsCard > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-songsLabel {
+  margin: 0;
+  padding: var(--spaceXs) var(--spaceXs) var(--spaceXxs);
+  color: var(--textMuted);
+}
+
+/* Tablet and large desktop: the cards two by two, each keeping its own height. */
 @media (min-width: 768px) and (max-width: 1023.98px), (min-width: 1920px) {
   .home-cards {
     display: grid;
@@ -100,34 +135,27 @@
   }
 }
 
-/* Desktop: the latest songs in a column on the right. Provisional: Figma,
-   section 5, says this screen is to come back to. */
+/* Desktop: the latest songs in a column on the right; without them the gigs
+   keep the whole width. */
 @media (min-width: 1024px) {
   .home[data-playing="true"] {
     padding-bottom: 0;
   }
 
-  /* Without the latest songs the list keeps the whole width. */
-  .home:has(> .home-latest) {
+  .home-main {
+    gap: var(--spaceMd);
+  }
+
+  .home:has(> .home-songs) {
     display: grid;
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
     align-items: start;
     gap: var(--spaceLg);
   }
+}
 
-  /* No sideways scroll with a mouse: the songs that do not fit go under. */
-  .home-latest .SongLatest-songs {
-    flex-wrap: wrap;
-    overflow-x: visible;
-  }
-
-  .home-latest .SongLatest-songs > li {
-    flex: 1 1 13rem;
-  }
-
-  .home-latest {
-    position: static;
-    max-width: none;
-    margin: 0;
+@media (min-width: 1920px) {
+  .home:has(> .home-songs) {
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
   }
 }

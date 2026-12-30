@@ -76,6 +76,8 @@ The first version covers three objects: members, songs and gigs.
 
 - Personal information and instrument of each member.
 - Roles: member, admin, and roles to manage songs, to manage gigs and, later, to manage quotes.
+- The board (“Bureau”, decided on 2026-12-29, version 1.2.0): a role for the members of the board of the band. For gigs it grants what the role that manages gigs grants, and nothing else today. It is a role of its own so that the band names who sits on the board, and so that later features (quotes) can be granted to it.
+- Guests (“Guest”, decided on 2026-12-29, version 1.2.0): a status for who comes now and then, a friend of the band or a player of another one. A guest signs in and sees the songs, the gigs and the directory like anyone, and answers for gigs when they want. Nothing is waited for from them: no reminder, left out of who comes until they answer, out of the directory unless guests are asked for, and no rating of songs. A member manager sets it by hand, or invites someone as a guest.
 
 ### Songs
 
@@ -98,7 +100,7 @@ Decided on 2026-10-13 with the model of gigs (`model/gigs.md`), which replaces t
 - Who organises: the organisers may edit their gig.
 - Slots: one by default, several with a name for a gig of several days. Members answer per slot: yes, no, maybe, if needed. A slot is playable once every section has a yes.
 - Costumes: a list managed by the band, those to bring to a gig, the one of each slot.
-- Setlists: order of songs, numbered within their gig (1, 2, 3…), tied to a slot of the gig; songs of the repertoire and temporary songs only. Built last in this step.
+- Setlists: order of songs, numbered within their gig (1, 2, 3…), tied to a slot of the gig; songs of the repertoire, temporary songs and, since 1.2.0, songs in progress (never proposed by the generator). Built last in this step.
 - The live setlist (decided on 2026-10-13): who manages setlists starts it, taps “Suivant” at the end of each song and ends it; the members who said yes to the slot follow it on a live screen and by push notification. There is no lock-screen widget: Live Activities are reserved to native iOS apps. On an iPhone the notifications of a web app cannot be replaced: they pile up, the newest on top (prototype of 2026-10-13); on Android one notification replaces itself.
 - Dictating a setlist (decided on 2026-10-13, after its prototype): the speech recognition of the phone, in the browser; the titles heard are matched against the songs a setlist can hold, the member chooses between two that sound alike, and the app learns the phrase heard when the member chooses or corrects a song (`model/songs.md`, entry 4). Typing stays the first way.
 - The map of the meeting point (decided on 2026-10-13): it works anywhere in the world, the band playing abroad too. A still preview drawn by MapLibre from the vector tiles of the OpenStreetMap Foundation (`vector.openstreetmap.org`, Shortbread schema), in greys from the scheme: streets, water, parks and buildings, no names, no shops; zoom buttons; the “© OpenStreetMap” credit. Tapping it opens the maps app of the device, like “Y aller”, where the street names are read. The address of the tiles is an instance setting. OpenFreeMap was set aside: it rests on one person. MapLibre is served by the app and loaded on that screen only.

@@ -94,12 +94,115 @@ test.describe('the list', () => {
     await expect(page.getByRole('button', { name: 'Ajouter' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'À traiter' })).toHaveCount(0);
 
-    // The cancelled and the past ones, on request.
-    await page.getByRole('button', { name: 'Annulés' }).click();
-    await expect(page.getByRole('link', { name: /Fête de la soupe/ })).toContainText('Annulé');
+    // Neither the overview, for who manages gigs only.
+    await expect(page.getByRole('button', { name: 'Vue d’ensemble' })).toHaveCount(0);
+  });
+
+  test('the cancelled and the past gigs, each alone, one filter at a time; a past gig is never in the list otherwise (1.2.0, #88)', async ({
+    page,
+  }) => {
+    const year = (startsOn: string) => new Date(startsOn).getFullYear();
+    const wedding = addGig('Mariage de Clémence', { status: 'CONFIRMED', startsOn: day(-30) });
+    addGig('Carnaval', { status: 'CONFIRMED', startsOn: day(-400) });
+    // Over since yesterday; its first day is not the one that counts.
+    addGig('Fête des Lumières', { status: 'CONFIRMED', startsOn: day(-3), endsOn: day(-1) });
+    addGig('Festival', { status: 'CONFIRMED', startsOn: day(-2), endsOn: day(2) });
+    addGig('Braderie', { status: 'ACCEPTED', startsOn: day(-5) });
+    addGig('Vide-grenier', { status: 'CONFIRMED', startsOn: day(3) });
+    addGig('Fête de la soupe', { status: 'CANCELLED', startsOn: day(15) });
+    addGig('Kermesse', { status: 'CANCELLED', startsOn: day(-60) });
+    await asMember(page, 'Zaza');
+    await page.goto('/gigs');
+
+    const cards = page.locator('.GigCard');
+    const past = page.getByRole('button', { name: 'Passés' });
+    const cancelled = page.getByRole('button', { name: 'Annulés' });
+    // By default: what is to come, and nothing past.
+    await expect(past).toHaveAttribute('aria-pressed', 'false');
+    await expect(cancelled).toHaveAttribute('aria-pressed', 'false');
+    await expect(cards).toHaveCount(2);
+    await expect(cards.nth(0)).toContainText('Festival');
+    await expect(cards.nth(1)).toContainText('Vide-grenier');
+
+    // The past ones alone, the most recent first, under months with their year.
+    // The gig that was never confirmed was not played: not one of them.
+    await past.click();
+    await expect(cards).toHaveCount(3);
+    await expect(cards.nth(0)).toContainText('Fête des Lumières');
+    await expect(cards.nth(1)).toContainText('Mariage de Clémence');
+    await expect(cards.nth(2)).toContainText('Carnaval');
+    await expect(page.getByText('3 plans passés, du plus récent au plus ancien.')).toBeVisible();
+    for (const title of await page.getByRole('heading', { level: 2 }).allTextContents()) {
+      expect(title).toMatch(/ \d{4}$/);
+    }
+    await expect(
+      page.getByRole('heading', { level: 2, name: new RegExp(`${year(day(-400))}$`) }),
+    ).toHaveCount(1);
+
+    // One at a time: the cancelled ones take their place.
+    await cancelled.click();
+    await expect(past).toHaveAttribute('aria-pressed', 'false');
+    await expect(cards).toHaveCount(2);
+    await expect(cards.nth(0)).toContainText('Fête de la soupe');
+    await expect(cards.nth(1)).toContainText('Kermesse');
+
+    // Off again, and off when the screen is opened again: the past gigs do not stay.
+    await cancelled.click();
+    await expect(cards).toHaveCount(2);
+    await past.click();
+    await expect(cards).toHaveCount(3);
+    await page.goto(`/gigs/${wedding.gigId}`);
+    await page.getByRole('button', { name: 'Retour aux plans' }).click();
+    await expect(cards).toHaveCount(2);
+    await expect(page.getByRole('link', { name: /Mariage|Lumières|Carnaval/ })).toHaveCount(0);
+  });
+
+  test('a filter with nothing behind it says so, and offers no gig to add', async ({ page }) => {
+    addGig('Vide-grenier', { startsOn: day(3) });
+    addGig('Soirée au Ninkasi', { status: 'DRAFT', startsOn: day(20) });
+    await asMember(page, 'Gigi');
+    await page.goto('/gigs');
+    await expect(page.getByRole('heading', { name: 'À traiter' })).toBeVisible();
     await page.getByRole('button', { name: 'Passés' }).click();
-    await expect(page.getByRole('link', { name: /Mariage de Clémence/ })).toContainText('Validé');
-    await expect(page.getByRole('link', { name: /Ninkasi/ })).toHaveCount(0);
+    await expect(page.getByText('Pas encore de plan passé.')).toBeVisible();
+    await expect(page.locator('.GigCard')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Annulés' }).click();
+    await expect(page.getByText('Aucun plan annulé, et c’est tant mieux.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ajouter un plan' })).toHaveCount(0);
+  });
+
+  test('a gig with one slot is answered from the list; one with several opens (1.2.0, #92)', async ({
+    page,
+  }) => {
+    const soup = addGig('Fête de la soupe', { startsOn: day(20) });
+    const lights = addGig('Fête des Lumières', {
+      startsOn: day(40),
+      endsOn: day(42),
+      slots: ['Vendredi soir', 'Samedi soir'],
+    });
+    addGig('Braderie', { status: 'CANCELLED', startsOn: day(25) });
+    await asMember(page, 'Zaza');
+    await page.goto('/gigs');
+
+    await expect(page.getByRole('radiogroup')).toHaveCount(1);
+    await page
+      .getByRole('radiogroup', { name: 'Ta réponse pour Fête de la soupe' })
+      .getByRole('radio', { name: 'Si besoin', exact: true })
+      .click();
+    const card = page.getByRole('listitem').filter({ hasText: 'Fête de la soupe' });
+    await expect(card).toContainText('Si besoin');
+    await expect(page.getByRole('radiogroup')).toHaveCount(0);
+    await expect(card.getByRole('link')).toBeFocused();
+    expect(sql(`SELECT answer FROM gigSlotAttendance WHERE gigSlotId = ${soup.slotId}`)).toBe(
+      'IF_NEEDED',
+    );
+    // A cancelled gig asks nothing.
+    await page.getByRole('button', { name: 'Annulés' }).click();
+    await expect(page.getByRole('radiogroup')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Annulés' }).click();
+
+    await page.getByRole('link', { name: /Fête des Lumières/ }).click();
+    await expect(page).toHaveURL(`/gigs/${lights.gigId}`);
   });
 
   test('who manages gigs gets the drafts and the gigs to close first, and the way to add one', async ({
@@ -315,12 +418,104 @@ test.describe('a gig', () => {
     await page.goto(`/gigs/${past.gigId}`);
     await expect(page.getByText('Ce plan est passé : les réponses ne bougent plus.')).toBeVisible();
     await expect(page.getByText('Passé', { exact: true })).toBeVisible();
-    await expect(page.getByText('1 fanfaron. Ta réponse : si besoin.')).toBeVisible();
+    // Who came, in full, and nothing about what the gig lacks (1.2.0, #89).
+    const whoCame = page.getByRole('heading', { name: 'Qui est venu' }).locator('../..');
+    await expect(whoCame).toContainText('1 oui sur 5');
+    await expect(whoCame).toContainText('1 si besoin');
+    await expect(whoCame).toContainText('Trompette · ton pupitre');
+    await expect(whoCame).toContainText('Zaza si besoin');
+    await expect(whoCame).not.toContainText('jouable');
+    await expect(whoCame.getByRole('button', { name: 'Relancer' })).toHaveCount(0);
+    await expect(whoCame.getByRole('button', { name: 'Voir toutes les réponses' })).toBeVisible();
     await expect(page.getByRole('radiogroup')).toHaveCount(0);
 
     await page.goto(`/gigs/${draft.gigId}`);
     await expect(page.getByText('Ce plan n’existe pas, ou plus.')).toBeVisible();
   });
+});
+
+test('“Qui vient” is in full on a confirmed gig, and before the infos once in progress (1.2.0, #89)', async ({
+  page,
+}) => {
+  const later = addGig('Vide-grenier', {
+    status: 'CONFIRMED',
+    startsOn: day(3),
+    notes: 'Repas offert.',
+  });
+  const now = addGig('Festival', {
+    status: 'CONFIRMED',
+    startsOn: day(-1),
+    endsOn: day(1),
+    notes: 'On se gare derrière.',
+  });
+  for (const { slotId } of [later, now]) {
+    for (const nickname of ['Jibé', 'Lulu', 'Riton']) answerOf(nickname, slotId, 'YES');
+  }
+  await asMember(page, 'Gigi');
+  const titles = () =>
+    page.locator('.gigs-panel').getByRole('heading', { level: 2 }).allTextContents();
+
+  await page.goto(`/gigs/${later.gigId}`);
+  const who = page.getByRole('heading', { name: 'Qui vient' }).locator('../..');
+  await expect(who).toContainText('On est jouables !');
+  await expect(who).toContainText('3 oui sur 5');
+  await expect(who).toContainText('Souba');
+  await expect(who).toContainText('2 n’ont pas répondu');
+  await expect(who.getByRole('button', { name: 'Relancer' })).toBeVisible();
+  expect(await titles()).toEqual(['Rendez-vous', 'Infos diverses', 'Ta réponse', 'Qui vient']);
+
+  await page.goto(`/gigs/${now.gigId}`);
+  await expect(who).toContainText('3 oui sur 5');
+  expect(await titles()).toEqual(['Rendez-vous', 'Qui vient', 'Infos diverses', 'Ta réponse']);
+});
+
+test('a confirmed gig of several slots says who comes to each, with one reminder (1.2.0, #89)', async ({
+  page,
+}) => {
+  const later = addGig('Fête des Lumières', {
+    status: 'CONFIRMED',
+    startsOn: day(5),
+    endsOn: day(6),
+    slots: ['Samedi', 'Dimanche'],
+  });
+  const now = addGig('Festival', {
+    status: 'CONFIRMED',
+    startsOn: day(-1),
+    endsOn: day(1),
+    slots: ['Samedi', 'Dimanche'],
+  });
+  answerOf('Lulu', later.slotIds[0] as number, 'YES');
+  await asMember(page, 'Gigi');
+  const block = (name: string) => page.getByRole('heading', { name }).locator('../..');
+  for (const { gigId } of [later, now]) {
+    await page.goto(`/gigs/${gigId}`);
+    await expect(block('Qui vient · Samedi')).toContainText(/[01] oui sur 5/);
+    await expect(block('Qui vient · Dimanche')).toContainText('0 oui sur 5');
+    await expect(page.getByRole('button', { name: 'Relancer' })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Voir toutes les réponses' })).toHaveCount(2);
+  }
+});
+
+test('a past gig of several slots says who came to each (1.2.0, #89)', async ({ page }) => {
+  const { gigId, slotIds } = addGig('Fête des Lumières', {
+    status: 'CONFIRMED',
+    startsOn: day(-12),
+    endsOn: day(-11),
+    slots: ['Samedi', 'Dimanche'],
+  });
+  answerOf('Lulu', slotIds[0] as number, 'YES');
+  await asMember(page, 'Zaza');
+  await page.goto(`/gigs/${gigId}`);
+  const block = (name: string) => page.getByRole('heading', { name }).locator('../..');
+  await expect(block('Qui est venu · Samedi')).toContainText('1 oui sur 5');
+  await expect(block('Qui est venu · Dimanche')).toContainText('0 oui sur 5');
+  await block('Qui est venu · Dimanche')
+    .getByRole('button', { name: 'Voir toutes les réponses' })
+    .click();
+  await expect(page).toHaveURL(`/gigs/${gigId}/answers?slot=${slotIds[1]}`);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Qui est venu · Dimanche' }),
+  ).toBeVisible();
 });
 
 test.describe('who may edit a gig', () => {
@@ -358,9 +553,7 @@ test.describe('who may edit a gig', () => {
     await page.getByLabel('Infos diverses').fill('Badge exposant à récupérer.');
 
     // Two slots: the first is named, then a second is added with its costume.
-    await page
-      .getByRole('button', { name: 'Modifier la présence Une seule présence, sans nom' })
-      .click();
+    await page.getByRole('button', { name: 'Une seule présence, sans nom' }).click();
     let panel = page.getByRole('dialog');
     await panel.getByLabel('Nom').fill('Vendredi soir');
     await panel.getByRole('button', { name: 'Enregistrer la présence' }).click();
@@ -710,6 +903,32 @@ test.describe('who may edit a gig', () => {
     await expect(page.getByText('Pépère')).toHaveCount(0);
   });
 
+  test('the group names who is in it: guests, or power members and guests (1.2.0, #90)', async ({
+    page,
+  }) => {
+    addMember({ nickname: 'Pepito', status: 'GUEST' });
+    const { gigId } = addGig('Carnaval', { startsOn: day(12) });
+    await asMember(page, 'Gigi');
+    await page.goto(`/gigs/${gigId}/answers`);
+    const group = (name: string) => page.getByRole('button', { name: new RegExp(`^${name}`) });
+    await expect(group('Guests')).toContainText('· 1');
+
+    addMember({ nickname: 'Tonton', status: 'POWER_MEMBER' });
+    await page.reload();
+    await expect(group('Power members et guests')).toContainText('· 2');
+    await group('Power members et guests').click();
+    await page.getByRole('button', { name: 'Noter la réponse de Pepito, Pas répondu' }).click();
+    await page
+      .getByRole('dialog', { name: 'Réponse de Pepito' })
+      .getByRole('radio', { name: 'Oui', exact: true })
+      .click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Noter la réponse de Pepito, Oui' }),
+    ).toBeVisible();
+    await expect(group('Power members')).toContainText('· 1');
+  });
+
   test('who notes the answer of a member with a secondary instrument chooses it too (1.1.0)', async ({
     page,
   }) => {
@@ -848,7 +1067,7 @@ test.describe('who may edit a gig', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: 'Modifier le plan' })).toBeVisible();
     await page.getByLabel('Nom du plan').fill('Fête des Lumières 2026');
-    await page.getByRole('button', { name: 'Modifier la présence Samedi midi' }).click();
+    await page.getByRole('button', { name: /^Samedi midi/ }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Supprimer la présence' }).click();
     const panel = page.getByRole('dialog', { name: 'Supprimer « Samedi midi » ?' });
     await expect(
@@ -867,6 +1086,103 @@ test.describe('who may edit a gig', () => {
     );
     expect(sql('SELECT name FROM gigSlot')).toBe('Vendredi soir');
     expect(sql('SELECT COUNT(*) FROM gigSlotAttendance')).toBe('0');
+  });
+
+  test('the slots are put in order by their handle or from the keyboard, and the gig keeps it (1.2.0, #93)', async ({
+    page,
+  }) => {
+    const { gigId, slotIds } = addGig('Fête des Lumières', {
+      startsOn: day(40),
+      endsOn: day(42),
+      slots: ['Dimanche', 'Vendredi soir', 'Samedi midi'],
+    });
+    answerOf('Zaza', slotIds[1] as number, 'YES');
+    await asMember(page, 'Gigi');
+    await page.goto(`/gigs/${gigId}/edit`);
+    const rows = page.locator('.gigs-slot');
+    await expect(rows).toHaveText([/Dimanche/, /Vendredi soir/, /Samedi midi/]);
+
+    // From the keyboard, twice down: the focus stays on the row, and the place is said.
+    const sunday = page.getByRole('button', { name: 'Dimanche', exact: true });
+    await sunday.focus();
+    await page.keyboard.press('Alt+ArrowDown');
+    await expect(rows).toHaveText([/Vendredi soir/, /Dimanche/, /Samedi midi/]);
+    await expect(sunday).toBeFocused();
+    await page.keyboard.press('Alt+ArrowDown');
+    await expect(page.getByText('Dimanche passe en position 3.')).toBeAttached();
+    await expect(rows).toHaveText([/Vendredi soir/, /Samedi midi/, /Dimanche/]);
+    // Already the last one: it stays.
+    await page.keyboard.press('Alt+ArrowDown');
+    await expect(rows).toHaveText([/Vendredi soir/, /Samedi midi/, /Dimanche/]);
+
+    // By its handle: the second one above the first.
+    const handle = rows.nth(1).locator('.SortableHandle');
+    await handle.scrollIntoViewIfNeeded();
+    const from = await handle.boundingBox();
+    const to = await rows.nth(0).boundingBox();
+    if (!from || !to) throw new Error('no row');
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2, from.y - 10, { steps: 5 });
+    await page.mouse.move(from.x + from.width / 2, to.y + 4, { steps: 10 });
+    await page.mouse.up();
+    await expect(rows).toHaveText([/Samedi midi/, /Vendredi soir/, /Dimanche/]);
+
+    // A tap opens the slot. A new one goes last, then first, and is saved there.
+    // (A click in the instant a drag ends belongs to the drag: it is tried again.)
+    const panel = page.getByRole('dialog');
+    await expect(async () => {
+      await page.getByRole('button', { name: 'Ajouter une présence' }).click({ timeout: 1000 });
+      await expect(panel).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await panel.getByLabel('Nom', { exact: true }).fill('Jeudi');
+    await panel.getByRole('button', { name: 'Enregistrer la présence' }).click();
+    await page.getByRole('button', { name: 'Jeudi', exact: true }).focus();
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Alt+ArrowUp');
+    await expect(rows).toHaveText([/Jeudi/, /Samedi midi/, /Vendredi soir/, /Dimanche/]);
+    await page.getByRole('button', { name: 'Enregistrer le plan' }).click();
+    await expect(page).toHaveURL(`/gigs/${gigId}`);
+    expect(
+      sql(
+        `SELECT CONCAT(position, ' ', name) FROM gigSlot WHERE gigId = ${gigId} ORDER BY position`,
+      ),
+    ).toBe('1 Jeudi\n2 Samedi midi\n3 Vendredi soir\n4 Dimanche');
+    // The answers stayed with their slot.
+    expect(sql(`SELECT gigSlotId FROM gigSlotAttendance`)).toBe(String(slotIds[1]));
+  });
+
+  test('a new slot whose name the server cleans is saved once, at its place (1.2.0, #93)', async ({
+    page,
+  }) => {
+    const { gigId } = addGig('Fête des Lumières', {
+      startsOn: day(40),
+      endsOn: day(42),
+      slots: ['Vendredi', 'Samedi'],
+    });
+    await asMember(page, 'Gigi');
+    await page.goto(`/gigs/${gigId}/edit`);
+    await page.getByRole('button', { name: 'Ajouter une présence' }).click();
+    const panel = page.getByRole('dialog');
+    // A zero-width space, as a copied text may hold.
+    await panel.getByLabel('Nom', { exact: true }).fill('Jeu\u200bdi');
+    await panel.getByRole('button', { name: 'Enregistrer la présence' }).click();
+    await page.locator('.gigs-slot').last().getByRole('button').first().focus();
+    for (let i = 0; i < 2; i++) await page.keyboard.press('Alt+ArrowUp');
+    await page.getByRole('button', { name: 'Enregistrer le plan' }).click();
+    await expect(page).toHaveURL(`/gigs/${gigId}`);
+    expect(
+      sql(
+        `SELECT CONCAT(position, ' ', name) FROM gigSlot WHERE gigId = ${gigId} ORDER BY position`,
+      ),
+    ).toBe('1 Jeudi\n2 Vendredi\n3 Samedi');
+  });
+
+  test('a gig with one slot has no handle', async ({ page }) => {
+    const { gigId } = addGig('Vide-grenier', { startsOn: day(12) });
+    await asMember(page, 'Gigi');
+    await page.goto(`/gigs/${gigId}/edit`);
+    await expect(page.locator('.gigs-slot')).toHaveCount(1);
+    await expect(page.locator('.SortableHandle')).toHaveCount(0);
   });
 
   test('coordinates found from the address are said under their field until they are edited (1.1.0)', async ({
@@ -1101,9 +1417,7 @@ test.describe('what must not go wrong', () => {
     await page.goto('/gigs/new');
     await page.getByLabel('Nom du plan').fill('Fête des Lumières');
     await page.getByLabel('Date de début').fill(day(40));
-    await page
-      .getByRole('button', { name: 'Modifier la présence Une seule présence, sans nom' })
-      .click();
+    await page.getByRole('button', { name: 'Une seule présence, sans nom' }).click();
     let panel = page.getByRole('dialog');
     await panel.getByLabel('Nom').fill('Vendredi soir');
     await panel.getByRole('button', { name: 'Enregistrer la présence' }).click();
@@ -1148,7 +1462,7 @@ test.describe('what must not go wrong', () => {
     await asMember(page, 'Lulu');
     await page.goto(`/gigs/${gigId}/edit`);
 
-    await page.getByRole('button', { name: 'Modifier la présence Samedi midi' }).click();
+    await page.getByRole('button', { name: /^Samedi midi/ }).click();
     const panel = page.getByRole('dialog');
     await panel.getByLabel('Note').fill('Aubade devant l’Hôtel de Ville');
     await panel.getByRole('button', { name: 'Enregistrer la présence' }).click();
@@ -1199,7 +1513,8 @@ test.describe('what must not go wrong', () => {
     answerOf('Lulu', slotIds[1] as number, 'NO');
     await asMember(page, 'Zaza');
     await page.goto(`/gigs/${gigId}`);
-    await page.getByRole('button', { name: 'Voir toutes les réponses' }).click();
+    // One block per slot, each with its way to every answer (1.2.0, #89).
+    await page.getByRole('button', { name: 'Voir toutes les réponses' }).first().click();
 
     const lulu = page.locator('.gigs-member', { hasText: 'Lulu' });
     await expect(page.getByRole('button', { name: 'Vendredi soir' })).toHaveAttribute(
@@ -1221,7 +1536,7 @@ test.describe('what must not go wrong', () => {
     const { gigId } = addGig('Mariage de Clémence', { status: 'CONFIRMED', startsOn: day(-30) });
     await asMember(page, 'Zaza');
     await page.goto(`/gigs/${gigId}`);
-    await expect(page.getByText('Personne n’avait dit oui.')).toBeVisible();
+    await expect(page.getByText('0 oui sur 5')).toBeVisible();
   });
 
   test('on a desktop, the gig opened beside the list stays open when an action moves it', async ({
@@ -1339,7 +1654,7 @@ test.describe('what must not go wrong', () => {
     await page.goto('/gigs');
 
     // Two cards side by side, and the tab bar under them.
-    const cards = page.locator('.gigs-cardLink');
+    const cards = page.locator('.GigCard-link');
     await expect(cards).toHaveCount(2);
     const [left, right] = [await cards.nth(0).boundingBox(), await cards.nth(1).boundingBox()];
     expect(left?.y).toBe(right?.y);
@@ -1386,7 +1701,7 @@ test.describe('what must not go wrong', () => {
     );
     await expect(page.getByRole('link', { name: /Carnaval/ })).not.toHaveAttribute('aria-current');
     // Answering there updates the card of the list.
-    await page.getByRole('radio', { name: 'Oui' }).click();
+    await page.locator('.gigs-view').getByRole('radio', { name: 'Oui' }).click();
     await expect(
       page.getByRole('link', { name: /Fête de la soupe/ }).getByText('Oui'),
     ).toBeVisible();

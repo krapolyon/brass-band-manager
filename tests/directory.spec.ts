@@ -139,6 +139,25 @@ test.describe('the directory', () => {
     await expect(cards(page).filter({ hasText: 'Zaza' })).not.toContainText('Power member');
   });
 
+  test('the guests are out of it until "Guests" is on, and the two filters add up (1.2.0, #90)', async ({
+    page,
+  }) => {
+    addMember({ nickname: 'Pepito', status: 'GUEST' });
+    await signIn(page);
+    await expect.poll(() => names(page)).toEqual(['Jibé', 'Momo', 'Zaza']);
+
+    await page.getByRole('button', { name: 'Guests' }).click();
+    await expect.poll(() => names(page)).toEqual(['Jibé', 'Momo', 'Pepito', 'Zaza']);
+    await expect(page.getByText('4 fanfarons, guests compris.')).toBeVisible();
+    // Marked, in words for who cannot see it.
+    await expect(cards(page).filter({ hasText: 'Pepito' })).toContainText('Guest');
+    await expect(cards(page).filter({ hasText: 'Zaza' })).not.toContainText('Guest');
+
+    await page.getByRole('button', { name: 'Power members' }).click();
+    await expect.poll(() => names(page)).toEqual(['Jibé', 'Momo', 'Pepito', 'Tonton Fred', 'Zaza']);
+    await expect(page.getByText('5 fanfarons, power members et guests compris.')).toBeVisible();
+  });
+
   test('"Mon pupitre" keeps the section of the signed-in member', async ({ page }) => {
     await signIn(page);
     await page.getByRole('button', { name: 'Mon pupitre' }).click();

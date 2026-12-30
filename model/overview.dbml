@@ -41,6 +41,7 @@ Enum memberStatus {
   INVITED [note: 'Invited by an admin, has not chosen a password yet']
   ACTIVE
   POWER_MEMBER [note: 'Was active and plays less: helps out on some gigs. Signs in, answers and counts like an active member, but is not reminded to answer.']
+  GUEST [note: 'Comes now and then. Signs in, sees the songs, the gigs and the directory; answers when they want, is never reminded, rates no song.']
   LEFT [note: 'Has left the band; access removed, history kept']
 }
 
@@ -49,6 +50,7 @@ Enum role {
   MEMBER_MANAGER [note: 'Manages members and their status']
   SONG_MANAGER [note: 'Manages songs and their files']
   GIG_MANAGER [note: 'Manages gigs']
+  BOARD [note: 'The board of the band. Manages gigs, as GIG_MANAGER.']
   SETLIST_MANAGER [note: 'Manages the setlists of gigs']
   QUOTE_MANAGER [note: 'Later feature. Manages quotes.']
 }

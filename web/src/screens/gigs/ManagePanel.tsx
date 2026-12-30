@@ -26,8 +26,13 @@ type Props = {
   gig: Gig;
   open: boolean;
   onClose: () => void;
-  /** The step it opens on: the menu from the more button, "status" or "delete" from a button of the gig. */
-  start?: 'menu' | 'status' | 'delete';
+  /** Once the status is changed, with the gig as it is now. */
+  onSaved?: (gig: Gig) => void;
+  /**
+   * The step it opens on: the menu from the more button, "status" or "delete"
+   * from a button of the gig, "force" from "Valider" in the overview.
+   */
+  start?: Step;
 };
 
 // Figma: Gigs / Gig — the more menu (section 16) and Gigs / Status (sections
@@ -45,7 +50,7 @@ function detailKey(current: GigStatus, status: GigStatus) {
   return `gigs.statusPanel.detail.${status}` as const;
 }
 
-export function ManagePanel({ gig, open, onClose, start = 'menu' }: Props) {
+export function ManagePanel({ gig, open, onClose, onSaved, start = 'menu' }: Props) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -61,6 +66,7 @@ export function ManagePanel({ gig, open, onClose, start = 'menu' }: Props) {
     onSuccess: (saved) => {
       queryClient.setQueryData(['gig', gig.id], saved);
       queryClient.invalidateQueries({ queryKey: ['gigs'] });
+      onSaved?.(saved);
       onClose();
     },
   });
@@ -186,7 +192,7 @@ export function ManagePanel({ gig, open, onClose, start = 'menu' }: Props) {
           <Button icon="Check" disabled={save.isPending} onClick={() => save.mutate('CONFIRMED')}>
             {t('gigs.statusPanel.force')}
           </Button>
-          <Button kind="quiet" onClick={() => setStep('status')}>
+          <Button kind="quiet" onClick={() => (start === 'force' ? onClose() : setStep('status'))}>
             {t('gigs.statusPanel.keep', { status: t(`gigs.status.${gig.status}`) })}
           </Button>
         </div>

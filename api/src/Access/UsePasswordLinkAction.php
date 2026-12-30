@@ -17,7 +17,8 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
 // POST /api/passwordLink/use: chooses a password with a password link. Sets
-// the password, makes an invited member active, deletes the link and every
+// the password, makes an invited member active (or a guest, when they were
+// invited as one), deletes the link and every
 // session of the member, and signs the member in (model/members.md, entry 3).
 //
 // An invited member sends their record, their photo and their accessibility
@@ -77,7 +78,7 @@ final class UsePasswordLinkAction
                 // actions that change a member, so that none waits for the other
                 // for ever. Held until the end: of two uses sent at the same
                 // instant, the second finds no link.
-                $this->database->fetchOne('SELECT id FROM member WHERE id = ? FOR UPDATE', [$found['memberId']]);
+                $isGuest = (bool) $this->database->fetchOne('SELECT isGuestOnArrival FROM member WHERE id = ? FOR UPDATE', [$found['memberId']]);
                 $link = $this->links->find($input->token, lock: true);
                 if ($link === null || $link['memberId'] !== $found['memberId']) {
                     throw new ApiError(404, 'invalidPasswordLink');
@@ -96,7 +97,9 @@ final class UsePasswordLinkAction
                         ...$record,
                         ...($input->accessibility?->columns() ?? []),
                         'passwordHash' => Passwords::hash($input->password),
-                        'status' => $link['status'] === 'INVITED' ? 'ACTIVE' : $link['status'],
+                        'status' => $link['status'] !== 'INVITED' ? $link['status'] : ($isGuest ? 'GUEST' : 'ACTIVE'),
+                        // Used once, by this arrival (model/members.md, "Invited as a guest").
+                        'isGuestOnArrival' => 0,
                         // Whoever forgot their password has often locked sign-in while trying.
                         'failedSignInCount' => 0,
                         'signInLockedUntil' => null,

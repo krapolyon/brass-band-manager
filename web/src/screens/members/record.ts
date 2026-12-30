@@ -20,6 +20,8 @@ export type MemberRecord = {
   city: string | null;
   countryCode: string | null;
   addressInstructions: string | null;
+  /** Only while the member is invited: whether they arrive as a guest (1.2.0). */
+  isGuestOnArrival?: boolean;
 };
 
 /** What the form holds: every field as it is typed. */
@@ -37,6 +39,8 @@ export type RecordDraft = {
   city: string;
   countryCode: string;
   addressInstructions: string;
+  /** Undefined outside an invitation: nothing is then sent. */
+  isGuestOnArrival?: boolean;
 };
 
 export type RecordField = keyof RecordDraft;
@@ -70,6 +74,7 @@ export function draftOf(member: MemberRecord, bandCountry: string): RecordDraft 
     city: member.city ?? '',
     countryCode: member.countryCode ?? '',
     addressInstructions: member.addressInstructions ?? '',
+    isGuestOnArrival: member.isGuestOnArrival,
   };
 }
 
@@ -91,6 +96,7 @@ export function recordOf(draft: RecordDraft, bandCountry: string): MemberRecord 
     city: text(draft.city),
     countryCode: text(draft.countryCode),
     addressInstructions: text(draft.addressInstructions),
+    ...(draft.isGuestOnArrival !== undefined && { isGuestOnArrival: draft.isGuestOnArrival }),
   };
 }
 

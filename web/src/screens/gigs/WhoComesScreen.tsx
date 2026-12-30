@@ -4,16 +4,18 @@ import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router';
 import { api } from '../../api.ts';
 import { type AttendanceAnswer, AttendanceChoices } from '../../components/AttendanceChoices.tsx';
+import { AttendanceComment } from '../../components/AttendanceComment.tsx';
 import { Chip } from '../../components/Chip.tsx';
 import { Disclosure } from '../../components/Disclosure.tsx';
 import { FilterChip } from '../../components/FilterChip.tsx';
 import { MemberMention } from '../../components/MemberMention.tsx';
 import { Message } from '../../components/Message.tsx';
 import { Panel } from '../../components/Panel.tsx';
-import { type Gig, isOpen, useGig } from '../../gigs.ts';
+import { type Gig, isOpen, momentOf, useGig } from '../../gigs.ts';
 import { useMembers, useSections } from '../../members.ts';
 import { useMe } from '../../session.ts';
 import { AppLayout } from '../AppLayout.tsx';
+import { AnswerComment } from './AnswerComment.tsx';
 import { AnswerInstrument, declaredInstrument } from './AnswerInstrument.tsx';
 import { type Attendee, attendanceOf } from './attendance.ts';
 import { AnswerChip } from './chips.tsx';
@@ -24,7 +26,8 @@ import './gigs.css';
 // section by section. Who may edit the gig touches a member to note the
 // answer they were given: it counts at once, as if the member had given it.
 // So does a member for the one who designated them, and nobody else (1.1.0).
-// The power members who have not answered are waited for by nobody: only who
+// The comment of an answer is read under its member by every member (1.2.0, #68).
+// The power members and the guests who have not answered are waited for by nobody: only who
 // may note the answers of others finds them, folded at the end (1.1.0).
 export function WhoComesScreen() {
   const { t, i18n } = useTranslation();
@@ -36,7 +39,7 @@ export function WhoComesScreen() {
   const gigQuery = useGig(gigId);
   const members = useMembers().data ?? [];
   const sections = useSections().data ?? [];
-  const [answeredFor, setAnsweredFor] = useState<Attendee | null>(null);
+  const [answeredForId, setAnsweredFor] = useState<number | null>(null);
 
   const gig = gigQuery.data;
   const slot = gig?.slots.find((one) => one.id === Number(search.get('slot'))) ?? gig?.slots[0];
@@ -66,9 +69,10 @@ export function WhoComesScreen() {
     },
   });
 
+  const isPast = gig !== undefined && momentOf(gig) === 'past';
   const title = slot?.name
-    ? t('gigs.whoComes.titleFor', { slot: slot.name })
-    : t('gigs.whoComes.title');
+    ? t(isPast ? 'gigs.gig.whoCameFor' : 'gigs.whoComes.titleFor', { slot: slot.name })
+    : t(isPast ? 'gigs.gig.whoCame' : 'gigs.whoComes.title');
   const organises = gig?.organizers.some((organiser) => organiser.id === me?.id) ?? false;
   const subtitle = gig
     ? t(
@@ -85,7 +89,15 @@ export function WhoComesScreen() {
     : undefined;
   const attendance =
     gig && slot ? attendanceOf(slot, members, sections, i18n.language, !isOpen(gig)) : null;
-  // The member the sheet is open for, when they hold a secondary instrument.
+  // The member the sheet is open for, as they are now: a comment saved there shows at once.
+  const answeredFor =
+    attendance && answeredForId !== null
+      ? ([
+          ...attendance.sections.flatMap(({ attendees }) => attendees),
+          ...attendance.notWaitedFor,
+        ].find((one) => one.memberId === answeredForId) ?? null)
+      : null;
+  // That member, when they hold a secondary instrument.
   const answeredMember = members.find((member) => member.id === answeredFor?.memberId);
   const answeredPlayer =
     answeredMember?.secondaryInstrumentId != null
@@ -130,13 +142,18 @@ export function WhoComesScreen() {
             })}
             onClick={() => {
               answer.reset();
-              setAnsweredFor(attendee);
+              setAnsweredFor(attendee.memberId);
             }}
           >
             {content}
           </button>
         ) : (
           <div className="gigs-member">{content}</div>
+        )}
+        {attendee.comment && (
+          <div className="gigs-memberComment">
+            <AttendanceComment kind="other" text={attendee.comment} />
+          </div>
         )}
       </li>
     );
@@ -197,16 +214,16 @@ export function WhoComesScreen() {
               <ul className="gigs-members">{attendees.map(row)}</ul>
             </section>
           ))}
-          {canAnswerForOthers && attendance.powerMembersWithoutAnswer.length > 0 && (
-            // Figma: Gigs, section 25 (1.1.0).
+          {canAnswerForOthers && attendance.notWaitedFor.length > 0 && (
+            // Figma: Gigs, section 25 (1.1.0), with the guests since 1.2.0.
             <Disclosure
-              title={t('gigs.whoComes.powerMembers')}
-              detail={t('gigs.whoComes.powerMembersCount', {
-                count: attendance.powerMembersWithoutAnswer.length,
+              title={t(`gigs.whoComes.notWaitedFor.${attendance.notWaitedForKind}`)}
+              detail={t('gigs.whoComes.notWaitedFor.count', {
+                count: attendance.notWaitedFor.length,
               })}
             >
-              <p className="gigs-muted textCaption">{t('gigs.whoComes.powerMembersHint')}</p>
-              <ul className="gigs-members">{attendance.powerMembersWithoutAnswer.map(row)}</ul>
+              <p className="gigs-muted textCaption">{t('gigs.whoComes.notWaitedFor.hint')}</p>
+              <ul className="gigs-members">{attendance.notWaitedFor.map(row)}</ul>
             </Disclosure>
           )}
         </div>
@@ -258,6 +275,16 @@ export function WhoComesScreen() {
                   }}
                 />
               )}
+            {gig && slot && (
+              <AnswerComment
+                key={answeredFor.memberId}
+                gigId={gig.id}
+                slot={slot}
+                memberId={answeredFor.memberId}
+                nickname={answeredFor.memberId === me?.id ? undefined : answeredFor.nickname}
+                inPanel
+              />
+            )}
             {answer.isError && <Message kind="danger">{t('gigs.gig.saveFailed')}</Message>}
             <p className="gigs-muted textCaption">
               {answeredFor.answer && answeredPlayer

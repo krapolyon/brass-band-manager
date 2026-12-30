@@ -23,7 +23,7 @@ export type Me = Omit<Appearance, 'textSizePercent'> & {
   secondaryInstrumentId: number | null;
   /** The member who may answer gigs for this one, "Peut répondre pour moi" (1.1.0). */
   proxyMemberId: number | null;
-  status: 'ACTIVE' | 'POWER_MEMBER';
+  status: 'ACTIVE' | 'POWER_MEMBER' | 'GUEST';
   language: string;
   roles: string[];
   /** What the member may do: the keys of api/src/Access/Permission.php. */

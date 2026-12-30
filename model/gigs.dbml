@@ -1,4 +1,5 @@
 // Domain: Gigs
+// v1.15 — 2026-12-29 — for 1.2.0, decided by the owner (migration 021): gigSlotAttendance.comment, a comment a member leaves with an answer (issue #68); no other change to the tables: the role BOARD manages gigs (Members), a GUEST is handled as a POWER_MEMBER, the past gigs, the overview, the home screen, a song in progress in a setlist (dictionary v1.16); instrument added to the external tables, so that the file parses again (gigSlotAttendance.instrumentId referred to it since v1.14)
 // v1.14 — 2026-11-07 — for 1.1.0, decided by the owner (migration 020): gigSlotAttendance.instrumentId, the instrument a member comes with when it is their secondary one; the member designated by another (member.proxyMemberId, Members) answers for them (dictionary v1.15)
 // v1.13 — 2026-11-05 — validated, for 1.1.0, no change to the tables: a POWER_MEMBER who has not answered is left out of the list of who comes and of its counts, except for who may note the answers of others, who finds them folded at the end (dictionary v1.14)
 // v1.12 — 2026-11-03 — validated, for 1.1.0 (migration 019): gig.hasFoundCoordinates, the coordinates found from the address by a geocoding service when none are typed, so that the map shows (dictionary v1.13)
@@ -104,6 +105,7 @@ Table gigSlotAttendance {
   memberId integer [not null, ref: > member.id]
   answer attendanceAnswer [not null, note: '🔒 Personal data — purpose: knowing whether the band can play the gig, and who comes']
   instrumentId integer [ref: > instrument.id, note: 'The instrument the member comes with, when it is their secondary one. Empty: the instrument of the member. Accepted only when it is the instrument or the secondary instrument of the member when the answer is saved.']
+  comment varchar [note: '🔒 Personal data — purpose: saying what the answer does not say (a time of arrival, a condition). Up to 140 characters, one line. Seen with the answer by every current member. Written by the member, or by whoever answers for them.']
   Note: 'The answer of a member for a slot. No row means the member has not answered yet. Kept when the member leaves the band: the past gigs keep who played.'
 
   indexes {
@@ -180,6 +182,11 @@ Table song {
   Note: 'Songs domain: see songs.dbml'
 }
 
+Table instrument {
+  id integer [pk]
+  Note: 'Members domain: see members.dbml'
+}
+
 // ---------------------------------------------------------------
 // Groups
 // ---------------------------------------------------------------
@@ -200,4 +207,5 @@ TableGroup gigs {
 TableGroup external {
   member
   song
+  instrument
 }

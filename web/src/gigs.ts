@@ -45,6 +45,8 @@ export type GigAnswer = {
   answer: AttendanceAnswer;
   /** The instrument the member said they come with (1.1.0); null: their own. */
   instrumentId: number | null;
+  /** What the member adds to their answer (1.2.0, #68), read by every member; null: nothing. */
+  comment: string | null;
   /** False for a member who left: their answer no longer counts. */
   isCurrentMember: boolean;
 };
@@ -71,6 +73,15 @@ export type GigSummary = {
   /** The member manages gigs, or organises this one. */
   canEdit: boolean;
   slots: GigSlotSummary[];
+};
+
+/** A gig in the overview (1.2.0, #91), for whoever manages gigs: its summary, and where its answers are. */
+export type GigOverview = Omit<GigSummary, 'slots'> & {
+  /** An instant in UTC; null when the members were never reminded. */
+  remindedAt: string | null;
+  /** How many members have not answered for one slot at least. */
+  pendingCount: number;
+  slots: (GigSlotSummary & { yesCount: number; memberCount: number; pendingCount: number })[];
 };
 
 export type GigCostume = { id: number; name: string; pictureUrl: string | null };
@@ -153,6 +164,15 @@ export function useGigs(everything: boolean) {
   return useQuery({
     queryKey: ['gigs', everything ? 'all' : 'coming'],
     queryFn: () => api<GigSummary[]>(everything ? '/api/gigs?all' : '/api/gigs'),
+  });
+}
+
+/** Every gig to come with where it stands (1.2.0, #91). Refreshed with the lists: same first key. */
+export function useGigsOverview(enabled: boolean) {
+  return useQuery({
+    queryKey: ['gigs', 'overview'],
+    queryFn: () => api<GigOverview[]>('/api/gigs/overview'),
+    enabled,
   });
 }
 

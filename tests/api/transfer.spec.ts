@@ -1,11 +1,18 @@
 import { type APIRequestContext, expect, test } from '@playwright/test';
 import { emptyDatabase, sql } from '../support/database.ts';
-import { addCostume, day } from '../support/gigs.ts';
+import { addCostume, addGig, answerOf, day } from '../support/gigs.ts';
 import { png } from '../support/images.ts';
 import { emptyMailbox, mailsAfterAWhile, receivedMails } from '../support/mail.ts';
 import { memberColumns } from '../support/personal.ts';
 import { emptyPushes, sentPushes } from '../support/push.ts';
-import { addMember, admin, deviceOf, install, memberPassword } from '../support/scenario.ts';
+import {
+  addMember,
+  admin,
+  deviceOf,
+  install,
+  memberId,
+  memberPassword,
+} from '../support/scenario.ts';
 import { addSong, pdf, sendFile } from '../support/songFiles.ts';
 import { dropByFtp, emptyImportFolder, emptyStorage } from '../support/storage.ts';
 import { makeZip, readZip } from '../support/zip.ts';
@@ -51,9 +58,11 @@ const load = (request: APIRequestContext, name: string, parts: string[], sendInv
     data: { name, parts, sendInvitations, password: admin.password },
   });
 
-/** A reprise of a small band, its CSV files written as Excel in French does. */
+/** The rows of a CSV file, written as Excel in French does. */
+const csv = (rows: string[][]) => `﻿${rows.map((row) => row.join(';')).join('\r\n')}\r\n`;
+
+/** A reprise of a small band. */
 function reprise(changes: Partial<Record<string, string>> = {}) {
-  const csv = (rows: string[][]) => `﻿${rows.map((row) => row.join(';')).join('\r\n')}\r\n`;
   return makeZip({
     'members.csv':
       changes.members ??
@@ -244,6 +253,41 @@ test.describe('the reprise', () => {
     expect(sentPushes()).toEqual([]);
     // Nothing waits in the folder any more.
     expect((await (await desk.get('/api/transfer')).json()).zips).toEqual([]);
+  });
+
+  test('an answer comes with its comment, kept by an empty cell, refused past 140 characters (1.2.0, #68)', async ({
+    playwright,
+  }) => {
+    addCostume('Paillettes');
+    const desk = await jibe(playwright);
+    const answers = (comment: string) =>
+      csv([
+        ['gigName', 'gigStartsOn', 'slotPosition', 'memberEmail', 'answer', 'comment'],
+        ['Fête des Lumières', day(40), '1', 'kiki@example.org', 'Oui', comment],
+      ]);
+    const parts = ['members', 'songs', 'gigs', 'answers'];
+    const comments = () => sql('SELECT comment FROM gigSlotAttendance');
+
+    await load(
+      desk,
+      await upload(desk, reprise({ answers: answers('Après  20 h') })),
+      parts,
+      false,
+    );
+    expect(comments()).toBe('Après 20 h');
+    await load(desk, await upload(desk, reprise({ answers: answers('') })), parts, false);
+    expect(comments()).toBe('Après 20 h');
+
+    const name = await upload(desk, reprise({ answers: answers('x'.repeat(141)) }));
+    const read = await desk.post('/api/transfer/read', { data: { name } });
+    expect((await read.json()).problems).toEqual([
+      expect.objectContaining({
+        file: 'answers.csv',
+        line: 2,
+        column: 'comment',
+        error: 'tooLong',
+      }),
+    ]);
   });
 
   test('loaded twice, the second load changes nothing', async ({ playwright }) => {
@@ -716,5 +760,84 @@ test.describe('"Peut répondre pour moi" in an export', () => {
         expect.objectContaining({ column: 'proxyMemberEmail', error: 'unknownMember', value }),
       ]);
     }
+  });
+});
+
+// 1.2.0 (model/export-import.md v1.6): guests, the board and the comments.
+test.describe('a guest, the board and a comment in an export and a reprise', () => {
+  test('travel and come back; the levels of who becomes a guest are erased', async ({
+    playwright,
+  }) => {
+    const [zaza, momo] = [memberId('Zaza'), memberId('Momo')];
+    sql(`UPDATE member SET status = 'GUEST' WHERE id = ${zaza};
+         DELETE FROM memberRole WHERE memberId = ${zaza};
+         INSERT INTO memberRole (memberId, role) VALUES (${zaza}, 'BOARD')`);
+    addMember({ nickname: 'Kiki', status: 'INVITED' });
+    sql("UPDATE member SET isGuestOnArrival = 1 WHERE nickname = 'Kiki'");
+    const { slotId } = addGig('Carnaval');
+    answerOf('Zaza', slotId, 'YES');
+    answerOf('Momo', slotId, 'NO');
+    sql(
+      `UPDATE gigSlotAttendance SET comment = 'Le soir seulement' WHERE gigSlotId = ${slotId} AND memberId = ${zaza}`,
+    );
+    const desk = await jibe(playwright);
+    const parts = ['settings', 'members', 'songs', 'gigs'];
+    const exported = readZip(
+      await (
+        await desk.post('/api/transfer/export', { data: { password: admin.password, parts } })
+      ).body(),
+    );
+
+    sql(`UPDATE member SET status = 'ACTIVE', isGuestOnArrival = 0 WHERE nickname = 'Zaza';
+         UPDATE member SET isGuestOnArrival = 0 WHERE nickname = 'Kiki';
+         DELETE FROM memberRole WHERE memberId = ${zaza};
+         UPDATE gigSlotAttendance SET comment = NULL;
+         INSERT INTO song (name, originalTitle, originalArtist, status) VALUES ('Toxic', 'Toxic', 'Exemple', 'IN_REPERTOIRE');
+         INSERT INTO memberSong (memberId, songId, masteryLevel, ratedOn) SELECT ${zaza}, id, 4, '2026-01-02' FROM song WHERE name = 'Toxic';
+         INSERT INTO memberSong (memberId, songId, masteryLevel, ratedOn) SELECT ${momo}, id, 4, '2026-01-02' FROM song WHERE name = 'Toxic'`);
+    const name = await upload(desk, makeZip(Object.fromEntries(exported)), 'export.zip');
+    expect((await load(desk, name, parts)).status()).toBe(200);
+
+    expect(
+      sql(
+        "SELECT nickname, status, isGuestOnArrival FROM member WHERE nickname IN ('Zaza', 'Kiki') ORDER BY nickname",
+      ),
+    ).toBe('Kiki\tINVITED\t1\nZaza\tGUEST\t0');
+    expect(sql(`SELECT role FROM memberRole WHERE memberId = ${zaza}`)).toBe('BOARD');
+    expect(sql('SELECT memberId, comment FROM gigSlotAttendance WHERE comment IS NOT NULL')).toBe(
+      `${zaza}\tLe soir seulement`,
+    );
+    expect(sql('SELECT memberId FROM memberSong')).toBe(String(momo));
+
+    // A comment longer than the app takes is refused, and said.
+    const data = JSON.parse(exported.get('gigs/data.json')?.toString() ?? '{}');
+    for (const answer of data.gig[0].slots[0].answers) answer.comment = 'x'.repeat(141);
+    const files = new Map(exported);
+    files.set('gigs/data.json', jsonOf(data));
+    const fresh = await jibe(playwright);
+    const long = await read(
+      fresh,
+      await upload(fresh, makeZip(Object.fromEntries(files)), 'long.zip'),
+    );
+    expect(JSON.stringify(long.problems)).toContain('tooLong');
+  });
+
+  test('a spreadsheet names them in words: a new guest is invited as one, a member becomes one', async ({
+    playwright,
+  }) => {
+    const desk = await jibe(playwright);
+    const members = csv([
+      ['email', 'nickname', 'firstName', 'lastName', 'instrument', 'status', 'roles'],
+      ['gus@example.org', 'Gus', 'Auguste', 'Roy', souba(), 'Guest', 'Bureau'],
+      [email('Zaza'), '', '', '', '', 'GUEST', ''],
+    ]);
+    const name = await upload(desk, makeZip({ 'members.csv': members }), 'reprise.zip');
+    expect((await load(desk, name, ['members'])).status()).toBe(200);
+    expect(
+      sql(
+        "SELECT nickname, status, isGuestOnArrival FROM member WHERE nickname IN ('Gus', 'Zaza') ORDER BY nickname",
+      ),
+    ).toBe('Gus\tINVITED\t1\nZaza\tGUEST\t0');
+    expect(sql(`SELECT role FROM memberRole WHERE memberId = ${memberId('Gus')}`)).toBe('BOARD');
   });
 });

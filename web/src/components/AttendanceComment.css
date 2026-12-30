@@ -1,0 +1,45 @@
+.AttendanceComment {
+  display: flex;
+  align-items: center;
+  gap: var(--spaceXs);
+  max-width: 100%;
+  margin: 0;
+  background: var(--control);
+  color: var(--text);
+}
+
+.AttendanceComment > .Icon {
+  flex: none;
+}
+
+.AttendanceComment-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The member's own, with what edits and deletes it. When the text grows the
+   two buttons go under it rather than squeeze it. */
+.AttendanceComment[data-kind="mine"] {
+  flex-wrap: wrap;
+  padding: var(--spaceXxs) var(--spaceXxs) var(--spaceXxs) var(--spaceSm);
+  border-radius: var(--radiusMd);
+}
+
+.AttendanceComment[data-kind="mine"] > .AttendanceComment-text {
+  flex-basis: 8rem;
+}
+
+.AttendanceComment-actions {
+  display: flex;
+  flex: none;
+  margin-inline-start: auto;
+}
+
+/* Another member's: read only, under their line, as wide as its text. */
+.AttendanceComment[data-kind="other"] {
+  align-items: flex-start;
+  width: fit-content;
+  padding: var(--spaceXs) var(--spaceSm);
+  border-radius: var(--radiusSm);
+}

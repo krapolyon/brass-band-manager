@@ -1,5 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ChoiceButton } from '../../components/ChoiceButton.tsx';
+import { ChoiceGroup } from '../../components/ChoiceGroup.tsx';
 import { ImageField } from '../../components/ImageField.tsx';
 import { InstrumentRow } from '../../components/InstrumentRow.tsx';
 import { Panel } from '../../components/Panel.tsx';
@@ -231,6 +233,21 @@ export function MemberRecordFields({
             value={secondary?.name ?? t('member.form.secondaryInstrumentNone')}
             onPick={() => setPicker('secondary')}
           />
+        )}
+        {draft.isGuestOnArrival !== undefined && (
+          <ChoiceGroup label={t('member.arrival.label')} hint={t('member.arrival.hint')}>
+            {(['MEMBER', 'GUEST'] as const).map((arrival) => (
+              <ChoiceButton
+                key={arrival}
+                size="small"
+                name="arrival"
+                checked={draft.isGuestOnArrival === (arrival === 'GUEST')}
+                onChange={() => onChange({ isGuestOnArrival: arrival === 'GUEST' })}
+              >
+                {t(`member.arrival.${arrival}`)}
+              </ChoiceButton>
+            ))}
+          </ChoiceGroup>
         )}
       </Sheet>
       {afterInTheBand}

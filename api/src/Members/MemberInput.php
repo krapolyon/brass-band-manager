@@ -22,6 +22,10 @@ final class MemberInput
         public readonly ?string $addressInstructions = null,
         // A second instrument the member can bring to a gig (1.1.0); null: none.
         public readonly ?int $secondaryInstrumentId = null,
+        // "Arrive comme" (1.2.0, issue #90): true, an invited member becomes a
+        // guest. Read by the actions of who manages members only, never by the
+        // one of the invitation itself; null: left as it is.
+        public readonly ?bool $isGuestOnArrival = null,
     ) {
     }
 }

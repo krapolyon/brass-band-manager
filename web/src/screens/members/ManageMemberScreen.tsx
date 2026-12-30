@@ -12,7 +12,13 @@ import { Message } from '../../components/Message.tsx';
 import { NavRow } from '../../components/NavRow.tsx';
 import { Panel } from '../../components/Panel.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
-import { instrumentsOf, type Member, useMembers, useSections } from '../../members.ts';
+import {
+  instrumentsOf,
+  isCurrent as isCurrentMember,
+  type Member,
+  useMembers,
+  useSections,
+} from '../../members.ts';
 import { type Me, useMe } from '../../session.ts';
 import { AppLayout } from '../AppLayout.tsx';
 import { focusFirstFieldError } from '../settings/ProfileScreen.tsx';
@@ -26,6 +32,7 @@ import { saveMember } from './save.ts';
 const statusIcon: Record<ReturnType<typeof displayStatus>, IconName> = {
   ACTIVE: 'Check',
   POWER_MEMBER: 'Biceps',
+  GUEST: 'Ticket',
   INVITED: 'Send',
   EXPIRED: 'Send',
   LEFT: 'UserX',
@@ -90,7 +97,11 @@ function Record({ me, member, all, onLink: setLink }: RecordProps) {
   const instruments = instrumentsOf(useSections().data);
   const instrument = instruments.find((other) => other.id === member.instrumentId);
 
-  const [draft, setDraft] = useState(() => draftOf(member, bandCountry));
+  const [draft, setDraft] = useState(() => ({
+    ...draftOf(member, bandCountry),
+    // Read while the member is invited only: nothing is sent for the others.
+    isGuestOnArrival: member.status === 'INVITED' ? member.isGuestOnArrival : undefined,
+  }));
   const [photo, setPhoto] = useState<PhotoDraft>({
     saved: member.photoUrl,
     chosen: null,
@@ -99,23 +110,21 @@ function Record({ me, member, all, onLink: setLink }: RecordProps) {
   const [held, setHeld] = useState<string[]>(member.roles);
   const [wasSent, setSent] = useState(false);
   const [isLeaving, setLeaving] = useState(false);
+  // Becoming a guest erases the levels given to songs: it is asked first (1.2.0).
+  const [isBecomingGuest, setBecomingGuest] = useState(false);
   // The email of an invited member was changed without a mail server: their
   // link was cancelled, and a new one is offered (#72). With a mail server, the
   // new invitation has left and its panel says so.
   const [isEmailChanged, setEmailChanged] = useState(false);
 
   const status = displayStatus(member);
-  const isCurrent = member.status === 'ACTIVE' || member.status === 'POWER_MEMBER';
+  const isCurrent = isCurrentMember(member);
   // An invited member is edited like a current one (#72, model/members.md).
   const isEditable = isCurrent || member.status === 'INVITED';
   const canManageRoles = me.permissions.includes('manageRoles');
   const mayAct = covers(me, member);
   // The last current admin can neither lose that role nor leave.
-  const admins = all.filter(
-    (other) =>
-      (other.status === 'ACTIVE' || other.status === 'POWER_MEMBER') &&
-      other.roles.includes('ADMIN'),
-  );
+  const admins = all.filter((other) => isCurrentMember(other) && other.roles.includes('ADMIN'));
   const isLastAdmin = isCurrent && member.roles.includes('ADMIN') && admins.length === 1;
   const reserved = mayAct ? undefined : t('manage.member.reserved');
 
@@ -131,6 +140,7 @@ function Record({ me, member, all, onLink: setLink }: RecordProps) {
       ),
     onSuccess: async (answer) => {
       setLeaving(false);
+      setBecomingGuest(false);
       // Bringing a member back creates their invitation: its link is shown now, or never.
       if (answer.passwordLinkToken) {
         setLink({
@@ -142,7 +152,10 @@ function Record({ me, member, all, onLink: setLink }: RecordProps) {
       }
       await refresh();
     },
-    onError: () => setLeaving(false),
+    onError: () => {
+      setLeaving(false);
+      setBecomingGuest(false);
+    },
   });
   const createLink = useMutation({
     mutationFn: () =>
@@ -322,7 +335,27 @@ function Record({ me, member, all, onLink: setLink }: RecordProps) {
           <div className="members-rows">
             {isCurrent && (
               <>
-                {member.status === 'ACTIVE' ? (
+                {member.status !== 'ACTIVE' && (
+                  <NavRow
+                    icon="Check"
+                    label={t(
+                      member.status === 'GUEST'
+                        ? 'manage.actions.guestToActive'
+                        : 'manage.actions.toActive',
+                    )}
+                    detail={
+                      reserved ??
+                      t(
+                        member.status === 'GUEST'
+                          ? 'manage.actions.guestToActiveDetail'
+                          : 'manage.actions.toActiveDetail',
+                      )
+                    }
+                    onClick={() => changeStatus.mutate('ACTIVE')}
+                    disabled={isBusy || !mayAct}
+                  />
+                )}
+                {member.status !== 'POWER_MEMBER' && (
                   <NavRow
                     icon="Biceps"
                     label={t('manage.actions.toPowerMember')}
@@ -330,13 +363,15 @@ function Record({ me, member, all, onLink: setLink }: RecordProps) {
                     onClick={() => changeStatus.mutate('POWER_MEMBER')}
                     disabled={isBusy || !mayAct}
                   />
-                ) : (
+                )}
+                {member.status !== 'GUEST' && (
                   <NavRow
-                    icon="Check"
-                    label={t('manage.actions.toActive')}
-                    detail={reserved ?? t('manage.actions.toActiveDetail')}
-                    onClick={() => changeStatus.mutate('ACTIVE')}
+                    icon="Ticket"
+                    label={t('manage.actions.toGuest')}
+                    detail={reserved ?? t('manage.actions.toGuestDetail')}
+                    onClick={() => setBecomingGuest(true)}
                     disabled={isBusy || !mayAct}
+                    opensPanel
                   />
                 )}
                 <NavRow
@@ -450,6 +485,22 @@ function Record({ me, member, all, onLink: setLink }: RecordProps) {
           />
         )}
       </AppLayout>
+
+      <Panel
+        open={isBecomingGuest}
+        onClose={() => setBecomingGuest(false)}
+        title={t('manage.becomeGuest.title', { nickname: member.nickname })}
+      >
+        <div className="members-sheet">
+          <p className="textBodyLarge">{t('manage.becomeGuest.text')}</p>
+          <Button kind="danger" onClick={() => changeStatus.mutate('GUEST')} disabled={isBusy}>
+            {t('manage.actions.toGuest')}
+          </Button>
+          <Button kind="secondary" onClick={() => setBecomingGuest(false)}>
+            {t('settings.confirmSignOut.cancel')}
+          </Button>
+        </div>
+      </Panel>
 
       <Panel
         open={isLeaving}

@@ -10,6 +10,7 @@ export const roles = [
   'MEMBER_MANAGER',
   'SONG_MANAGER',
   'GIG_MANAGER',
+  'BOARD',
   'SETLIST_MANAGER',
 ] as const;
 export type RoleName = (typeof roles)[number];

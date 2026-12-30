@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { textSizeOfDevice } from './support/accessibility.ts';
 import { emptyDatabase, sql } from './support/database.ts';
+import { addSong } from './support/gigs.ts';
 import { emptyMailbox, receivedMails } from './support/mail.ts';
 import { memberColumns } from './support/personal.ts';
 import { addMember, admin, install, memberId, memberPassword } from './support/scenario.ts';
@@ -366,6 +367,62 @@ test.describe('the record of a member', () => {
       page.getByText('Joue régulièrement, reçoit les rappels pour les plans'),
     ).toBeVisible();
     expect(status('Zaza')).toBe('ACTIVE');
+  });
+
+  test('a member becomes a guest after a confirmation, their ratings erased, and back (1.2.0, #90)', async ({
+    page,
+  }) => {
+    const songId = addSong('Toxic');
+    sql(
+      `INSERT INTO memberSong (memberId, songId, masteryLevel, enjoymentLevel, ratedOn) VALUES (${memberId('Zaza')}, ${songId}, 3, 5, CURDATE())`,
+    );
+    const ratings = () =>
+      sql(
+        `SELECT COUNT(*) FROM memberSong WHERE memberId = ${memberId('Zaza')} AND masteryLevel IS NOT NULL`,
+      );
+    await signIn(page);
+    await record(page, 'Zaza');
+
+    // Given up: nothing changes.
+    await page.getByRole('button', { name: /Passer en guest/ }).click();
+    const panel = page.getByRole('dialog', { name: 'Passer Zaza en guest ?' });
+    await expect(panel).toContainText('Ses notes sur les morceaux seront effacées.');
+    await panel.getByRole('button', { name: 'Fermer' }).click();
+    expect(status('Zaza')).toBe('ACTIVE');
+    expect(ratings()).toBe('1');
+
+    await page.getByRole('button', { name: /Passer en guest/ }).click();
+    await panel.getByRole('button', { name: 'Passer en guest' }).click();
+    await expect(page.getByText('Vient de temps en temps').first()).toBeVisible();
+    await expect.poll(() => status('Zaza')).toBe('GUEST');
+    expect(ratings()).toBe('0');
+
+    await page.goto('/members/manage');
+    await page.getByRole('radio', { name: 'Guests' }).click();
+    await expect(nicknames(page)).toHaveText(['Zaza']);
+
+    await record(page, 'Zaza');
+    await page.getByRole('button', { name: /Passer en actif/ }).click();
+    await expect.poll(() => status('Zaza')).toBe('ACTIVE');
+  });
+
+  test('someone is invited as a guest (1.2.0, #90)', async ({ page }) => {
+    await openList(page);
+    await page.locator('.BottomBar').getByRole('button', { name: 'Inviter un fanfaron' }).click();
+    const arrival = page
+      .getByRole('radiogroup', { name: 'Arrive comme' })
+      .or(page.getByRole('group', { name: 'Arrive comme' }));
+    await expect(arrival.getByRole('radio', { name: 'Fanfaron' })).toBeChecked();
+    await arrival.getByRole('radio', { name: 'Guest' }).check({ force: true });
+    await page.getByLabel('Surnom').fill('Pepito');
+    await page.getByLabel('Prénom').fill('Paul');
+    await page.getByLabel('Nom', { exact: true }).fill('Blanc');
+    await page.getByRole('button', { name: /^Instrument/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Souba' }).click();
+    await page.getByLabel('Adresse email').fill('pepito@example.org');
+    await page.getByRole('button', { name: 'Envoyer l’invitation' }).click();
+    await expect(page.getByRole('dialog', { name: 'Invitation envoyée' })).toBeVisible();
+    expect(memberColumns('Pepito', 'status, isGuestOnArrival')).toBe('INVITED\t1');
   });
 
   test('a lost password gets a link, shown once', async ({ page }) => {

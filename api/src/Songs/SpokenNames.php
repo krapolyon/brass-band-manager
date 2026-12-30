@@ -56,7 +56,7 @@ final class SpokenNames
         $bySong = [];
         $rows = $this->database->fetchAllAssociative(
             "SELECT n.songId, n.phrase FROM songSpokenName n JOIN song s ON s.id = n.songId
-             WHERE s.status IN ('IN_REPERTOIRE', 'TEMPORARY') ORDER BY n.songId, n.createdAt, n.id",
+             WHERE s.status IN ('IN_REPERTOIRE', 'TEMPORARY', 'IN_PROGRESS') ORDER BY n.songId, n.createdAt, n.id",
         );
         foreach ($rows as $row) {
             $bySong[(int) $row['songId']][] = (string) $row['phrase'];

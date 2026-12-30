@@ -12,7 +12,12 @@ import { Message } from '../../components/Message.tsx';
 import { Panel } from '../../components/Panel.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
 import { PickerField } from '../../components/TextField.tsx';
-import { instrumentsOf, useMembers, useSections } from '../../members.ts';
+import {
+  instrumentsOf,
+  isCurrent as isCurrentMember,
+  useMembers,
+  useSections,
+} from '../../members.ts';
 import { type Me, useMe } from '../../session.ts';
 import { AppLayout } from '../AppLayout.tsx';
 import { MemberRecordFields, type PhotoDraft } from '../members/MemberRecordFields.tsx';
@@ -57,8 +62,7 @@ function ProfileForm({ me }: { me: Me }) {
   const [proxyId, setProxyId] = useState(me.proxyMemberId);
   const [isProxyPickerOpen, setProxyPickerOpen] = useState(false);
   const others = (useMembers().data ?? []).filter(
-    (member) =>
-      member.id !== me.id && (member.status === 'ACTIVE' || member.status === 'POWER_MEMBER'),
+    (member) => member.id !== me.id && isCurrentMember(member),
   );
   const proxy = others.find((member) => member.id === proxyId);
 

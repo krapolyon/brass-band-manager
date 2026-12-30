@@ -39,11 +39,18 @@
   list-style: none;
 }
 
-.gigs-cardLink {
-  display: block;
-  border-radius: var(--radiusLg);
-  color: inherit;
-  text-decoration: none;
+.gigs-cards > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceXs);
+}
+
+/* The actions of the list: a new gig, and the overview. */
+.gigs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spaceXs);
 }
 
 /* An empty list: an icon, a title and one line that says what to do. */
@@ -164,6 +171,37 @@
 .gigs-notes {
   overflow-wrap: anywhere;
   white-space: pre-line;
+}
+
+/* The comment of an answer. "Ajouter un commentaire" is as wide as its words. */
+.gigs-comment {
+  display: flex;
+  flex-direction: column;
+}
+
+.gigs-comment > .Button {
+  align-self: flex-start;
+}
+
+.gigs-comment:empty {
+  display: none;
+}
+
+/* The overview: one column of 600 at most, a row per gig on one sheet. */
+.gigs-overview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceMd);
+  width: 100%;
+  max-width: 37.5rem;
+}
+
+.gigs-overviewRows {
+  margin: 0;
+  padding: var(--spaceXxs) var(--spaceMd);
+  border-radius: var(--radiusLg);
+  background: var(--sheet);
+  list-style: none;
 }
 
 /* A sentence and the small action that goes with it: the action goes to the next line when the text grows. */
@@ -375,6 +413,11 @@
   min-width: 9rem;
 }
 
+/* The comment of a member, under their name and not under their photo. */
+.gigs-memberComment {
+  padding: 0 var(--spaceSm) var(--spaceXs) 3.75rem; /* 60 */
+}
+
 button.gigs-member {
   cursor: pointer;
 }
@@ -396,6 +439,22 @@ button.gigs-member {
 .gigs-rows {
   display: flex;
   flex-direction: column;
+}
+
+.gigs-slots {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gigs-slot {
+  display: flex;
+  align-items: center;
+}
+
+.gigs-slot > .ListRow {
+  flex: 1;
+  min-width: 0;
 }
 
 .gigs-form {

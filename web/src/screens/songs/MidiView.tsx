@@ -29,7 +29,7 @@ import {
   readMidi,
   tickedAfter,
 } from './midi.ts';
-import { ClockError, MidiEngine } from './midiEngine.ts';
+import { ClockError, MidiEngine, sectionShares } from './midiEngine.ts';
 import { useMidiSettings } from './midiSettings.ts';
 import { usePlayer } from './Player.tsx';
 import './songs.css';
@@ -91,18 +91,20 @@ export function MidiView({ song }: Props) {
 
 /**
  * The tracks of a MIDI file as the member sees them: the instrument each one
- * is, from its name, and whether it is the member's own.
+ * is, from its name, whether it is the member's own, and how loud it plays
+ * within its section. Nothing without a file.
  */
-export function useTracks(midi: MidiSong) {
+export function useTracks(midi: MidiSong | null) {
   const { t } = useTranslation();
   const me = useMe().data;
   const instruments = instrumentsOf(useSections().data);
-  const names = midi.tracks.map((track) => track.name);
+  const names = (midi?.tracks ?? []).map((track) => track.name);
   const placed = useQuery({
     queryKey: ['songs', 'trackNames', names],
     queryFn: () => api<TrackName[]>('/api/songs/trackNames', { method: 'POST', body: { names } }),
+    enabled: midi !== null,
   });
-  const tracks = midi.tracks.map((track, index) => {
+  const tracks = (midi?.tracks ?? []).map((track, index) => {
     const instrument = instruments.find(
       (other) => other.id === (placed.data?.[index]?.instrumentId ?? null),
     );
@@ -110,13 +112,14 @@ export function useTracks(midi: MidiSong) {
       track,
       name: instrument?.name ?? (track.name || t('songs.midi.unnamedTrack', { number: index + 1 })),
       pictogram: instrument?.icon ?? null,
+      sectionId: instrument?.sectionId ?? null,
       // Their instrument, or their secondary one (1.1.0): both are theirs.
       own:
         instrument !== undefined &&
         (instrument.id === me?.instrumentId || instrument.id === me?.secondaryInstrumentId),
     };
   });
-  return { tracks, placed };
+  return { tracks, placed, shares: sectionShares(tracks.map((track) => track.sectionId)) };
 }
 
 /** The tempo of the band and the slowest and fastest the player goes, for a file. */
@@ -267,10 +270,10 @@ function MidiPlayer({ song, midi }: Props & { midi: MidiSong }) {
   const [isLooping, setLooping] = useState(false);
   const [isChoosing, setChoosing] = useState(false);
 
-  const { tracks, placed } = useTracks(midi);
+  const { tracks, placed, shares } = useTracks(midi);
 
-  const settingsNow = useRef({ muted, mutedStep });
-  settingsNow.current = { muted, mutedStep };
+  const settingsNow = useRef({ muted, mutedStep, shares });
+  settingsNow.current = { muted, mutedStep, shares };
 
   // One engine for the file: it holds the sound of the device until the
   // member leaves the mode.
@@ -288,6 +291,7 @@ function MidiPlayer({ song, midi }: Props & { midi: MidiSong }) {
     cut.forEach((isMuted, index) => {
       created.setMuted(index, isMuted);
     });
+    created.setShares(settingsNow.current.shares);
     created.setMutedVolume(mutedVolumeOf(step));
     return () => {
       isAlive = false;
@@ -295,6 +299,11 @@ function MidiPlayer({ song, midi }: Props & { midi: MidiSong }) {
       created.dispose();
     };
   }, [midi]);
+
+  // The instruments of the tracks are known a moment after the file.
+  const sharesKey = shares.join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: sharesKey says when they change
+  useEffect(() => engine.current?.setShares(settingsNow.current.shares), [sharesKey]);
 
   // The tempo the member chose, as a speed against the tempo of the file.
   useEffect(() => {

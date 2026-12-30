@@ -1,0 +1,59 @@
+.GigOverviewRow {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spaceXs);
+  padding-block: var(--spaceSm);
+}
+
+.GigOverviewRow:not(:last-child) {
+  border-bottom: var(--borderWidth) solid var(--border);
+}
+
+.GigOverviewRow p {
+  margin: 0;
+  color: var(--textMuted);
+  overflow-wrap: anywhere;
+}
+
+/* The date is read above the name, and comes after it in the order of the
+   page: the name is what the row is called. */
+.GigOverviewRow-when {
+  order: -1;
+  margin-bottom: calc(var(--spaceXxs) - var(--spaceXs));
+}
+
+/* The link covers the whole row, and the actions stay above it. */
+.GigOverviewRow-name {
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.GigOverviewRow-name::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.GigOverviewRow-name:focus-visible {
+  outline: none;
+}
+
+.GigOverviewRow-name:focus-visible::after {
+  border-radius: var(--radiusSm);
+  outline: var(--focusWidth) solid var(--accentText);
+  outline-offset: 2px;
+}
+
+.GigOverviewRow-chips,
+.GigOverviewRow-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spaceXs);
+}
+
+.GigOverviewRow-actions {
+  position: relative;
+}

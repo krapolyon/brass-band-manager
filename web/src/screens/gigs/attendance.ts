@@ -1,6 +1,6 @@
 import type { AttendanceAnswer } from '../../components/AttendanceChoices.tsx';
 import type { GigSlot } from '../../gigs.ts';
-import { instrumentsOf, type Member, type Section } from '../../members.ts';
+import { instrumentsOf, isCurrent, type Member, type Section } from '../../members.ts';
 
 // Who comes to a slot, section by section: what the API answers (the answers
 // given) put together with the directory (who could answer).
@@ -15,6 +15,8 @@ export type Attendee = {
   answer: AttendanceAnswer | null;
   /** The instrument the member said they come with (1.1.0); null: their own. */
   declaredInstrumentId: number | null;
+  /** What they added to their answer (1.2.0, #68); null: nothing. */
+  comment: string | null;
 };
 
 export type SectionAttendance = { section: Section; attendees: Attendee[]; yesCount: number };
@@ -22,11 +24,14 @@ export type SectionAttendance = { section: Section; attendees: Attendee[]; yesCo
 export type Attendance = {
   sections: SectionAttendance[];
   /**
-   * The power members who have not answered (1.1.0, model/gigs.md, "Rules"):
-   * nothing is waited for from them, so they are in no section and no count.
-   * Only who may note the answers of others is shown them.
+   * The power members (1.1.0) and the guests (1.2.0) who have not answered
+   * (model/gigs.md, "Rules"): nothing is waited for from them, so they are in
+   * no section and no count. Only who may note the answers of others is shown
+   * them.
    */
-  powerMembersWithoutAnswer: Attendee[];
+  notWaitedFor: Attendee[];
+  /** Who they are, for the title of their group. */
+  notWaitedForKind: 'powerMembers' | 'guests' | 'both';
   /** How many current members there are, and how many of them gave each answer. */
   memberCount: number;
   counts: Record<AttendanceAnswer | 'NONE', number>;
@@ -51,9 +56,7 @@ export function attendanceOf(
   withFormer = false,
 ): Attendance {
   const instruments = instrumentsOf(sections);
-  const current = members.filter(
-    (member) => member.status === 'ACTIVE' || member.status === 'POWER_MEMBER',
-  );
+  const current = members.filter(isCurrent);
   const answers = new Map(slot.answers.map((answer) => [answer.memberId, answer]));
 
   const all = current.map((member) => {
@@ -70,12 +73,14 @@ export function attendanceOf(
       photoUrl: member.photoUrl,
       answer: given?.answer ?? null,
       declaredInstrumentId: given?.instrumentId ?? null,
+      comment: given?.comment ?? null,
       sectionId: instrument?.sectionId ?? 0,
+      isGuest: member.status === 'GUEST',
       isWaitedFor: member.status === 'ACTIVE' || answers.has(member.id),
     };
   });
   const attendees: (Attendee & { sectionId: number })[] = all.filter((one) => one.isWaitedFor);
-  const powerMembersWithoutAnswer = all
+  const notWaitedFor = all
     .filter((one) => !one.isWaitedFor)
     .sort((a, b) => a.nickname.localeCompare(b.nickname, language));
   if (withFormer) {
@@ -87,6 +92,7 @@ export function attendanceOf(
         photoUrl: null,
         answer: answer.answer,
         declaredInstrumentId: answer.instrumentId,
+        comment: answer.comment,
         sectionId: answer.sectionId,
       });
     }
@@ -98,7 +104,12 @@ export function attendanceOf(
   return {
     memberCount: attendees.length,
     counts,
-    powerMembersWithoutAnswer,
+    notWaitedFor,
+    notWaitedForKind: notWaitedFor.every((one) => one.isGuest)
+      ? 'guests'
+      : notWaitedFor.some((one) => one.isGuest)
+        ? 'both'
+        : 'powerMembers',
     // Only the sections someone plays in: an empty section blocks nothing.
     sections: sections
       .map((section) => {

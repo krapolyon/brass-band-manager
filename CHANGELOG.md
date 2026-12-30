@@ -3,6 +3,30 @@
 What changes in the app, version after version. This file is written by
 `npm run changelog` from `web/src/changelog/en.json`: do not edit it by hand.
 
+## 1.2.0 — 2026-12-29
+
+### Added
+
+- The list of gigs lets you answer a gig directly, without opening it, as on the home screen.
+- A comment of 140 characters can be left with an answer to a gig, for each slot. The whole band reads it, and nobody is notified.
+- The slots of a gig are put in order by dragging them, or with Alt and the arrow keys.
+- An overview of the gigs to come (“Vue d’ensemble”), for the board: where each one stands, with “Valider” and “Relancer” on the spot.
+- A role “Bureau” (the board): it allows managing the gigs.
+- A status “Guest”, in line with the statutes of the band: no reminder to answer, out of the directory and of who comes by default, no rating of songs.
+- A song in progress can be added to a setlist, marked as such in the list of songs. The generator never proposes one.
+
+### Changed
+
+- The home screen was reviewed: the new songs no longer cover the gigs, they are at the bottom. The next 3 gigs come first, then the gigs without an answer. As long as some gigs have no answer, an alert leads straight to that section.
+- In the list of gigs, “Annulés” and “Passés” show only those gigs, one filter at a time; the past gigs are sorted from the latest to the oldest.
+- Who comes shows in full on every gig: confirmed, in progress, and past (“Qui est venu”).
+- In the MIDI player, a section of several instruments no longer covers the others: its tracks share their volume.
+- The Live mode follows the light or dark appearance.
+
+### Fixed
+
+- Emojis made of several (a profession, a family) are no longer cut in two when saved.
+
 ## 1.1.0 — 2026-11-01
 
 ### Added

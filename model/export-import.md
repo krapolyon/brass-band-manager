@@ -1,5 +1,6 @@
 # Export and import of the data — format 1
 
+> v1.6 — 2026-12-29 · For 1.2.0, decided by the owner · No change to the format number · The status `GUEST`, the role `BOARD` and `isGuestOnArrival` travel as the other values of a member; the comment of an answer travels with it, as `comment`
 > v1.5 — 2026-11-08 · For 1.1.0, decided by the owner · No change to the format · The secondary instrument, the member designated by "Peut répondre pour moi" and the instrument brought to a gig travel with the members and the answers
 > v1.4 — 2026-10-24 · Validated by the owner, for 0.4.0 · No change to the tables · Written as built: a mobile number without `+` is refused; the files are written in their place and deleted if the load fails; the admin who imports must be able to sign in with the file; a load invites only the members it adds and cancels the link of a member whose roles change; the size of each file of the zip is checked before it is read; the browser of the admin produces the MIDI file and the MusicXML of the MuseScore files of a reprise
 > v1.3 — 2026-10-24 · Validated by the owner, for 0.4.0 · The reprise: loading members, songs, gigs, slots and answers from spreadsheets (issue #43); an import that adds members without a password sends their invitations (issue #50); `band.setlistTargetMinutes` travels with the settings
@@ -210,7 +211,7 @@ A file that is not in the zip is simply not read: a reprise can hold members onl
 | `firstName` | `member.firstName` | Yes | |
 | `lastName` | `member.lastName` | Yes | |
 | `instrument` | `member.instrumentId` | Yes | An instrument of the band, or one of its known spellings |
-| `status` | `member.status` | No | `ACTIVE`, `POWER_MEMBER`, `LEFT`. A new member is `INVITED` whatever is written, unless `LEFT` (a former member, kept for the history of answers; decided on 2026-10-24); on an existing member who has a password, changes between the three |
+| `status` | `member.status` | No | `ACTIVE`, `POWER_MEMBER`, `GUEST`, `LEFT`. A new member is `INVITED` whatever is written (invited as a guest when `GUEST` is written: `isGuestOnArrival`), unless `LEFT` (a former member, kept for the history of answers; decided on 2026-10-24); on an existing member who has a password, changes between the three |
 | `roles` | `memberRole.role` | No | `ADMIN`, `MEMBER_MANAGER`, `SONG_MANAGER`, `GIG_MANAGER`, `SETLIST_MANAGER`, separated by `|`. Empty on a new row: a plain member. The admin who loads keeps `ADMIN` whatever is written |
 | `mobilePhone` | `member.mobilePhone` | No | Written with its country code (`+33 6 12 34 56 78`); a number without `+` is refused (owner, 2026-10-24: the server has no rules of the numbers of every country). Stored in international format |
 | `streetAddress` | `member.streetAddress` | No | Several lines in one quoted cell |
@@ -296,6 +297,7 @@ A gig that has no row here gets one slot, position 1, without a name.
 | `slotPosition` | the slot | No | Default 1 |
 | `memberEmail` | `gigSlotAttendance.memberId` | Yes | The email of a member of members.csv or of the installation |
 | `answer` | `gigSlotAttendance.answer` | Yes | `YES`, `NO`, `MAYBE`, `IF_NEEDED` (Oui, Non, Peut-être, Si besoin) |
+| `comment` | `gigSlotAttendance.comment` | No | Up to 140 characters (1.2.0) |
 
 An answer is personal data: the file holds it only for the members of the band, and it is deleted with the zip.
 

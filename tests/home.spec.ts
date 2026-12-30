@@ -1,13 +1,13 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { emptyDatabase, sql } from './support/database.ts';
 import { addGig, addSong, answerOf, day, localDay, organise, plays } from './support/gigs.ts';
 import { addMember, admin, install, memberId, memberPassword } from './support/scenario.ts';
 import { emptyStorage } from './support/storage.ts';
 import { expect, test } from './support/test.ts';
 
-// The home screen: the gigs to come with the answers in place, the alert and
-// its filter, the gig of the day, what is new, and the latest songs of the
-// repertoire. Rules: model/gigs.md ("New", "The home screen", "The gig of the
+// The home screen: the next three gigs, the gigs without an answer with the
+// answers in place, the alert that leads to them, the gig of the day, what is
+// new, and the latest songs (1.2.0, #92). Rules: model/gigs.md ("New", "The home screen", "The gig of the
 // day") and model/songs.md ("The latest songs"); screens: Figma, page Home.
 // The gigs and the songs are examples; nobody here is real.
 
@@ -43,125 +43,151 @@ async function homeOf(page: Page, nickname: string) {
   await expect(page.getByRole('heading', { level: 1, name: `Salut ${nickname} !` })).toBeVisible();
 }
 
-/** The cards of the list of gigs, in order: each one is a link. */
-const cards = (page: Page) => page.locator('.home-cards > li');
+// The two blocks of gigs: the same gig can be in both.
+const coming = (page: Page) => page.getByRole('region', { name: 'Plans à venir' });
+const waiting = (page: Page) => page.getByRole('region', { name: 'Plans sans réponse' });
+const latest = (page: Page) => page.getByRole('region', { name: 'Derniers morceaux' });
+
+/** The cards of "Plans à venir", in order. */
+const cards = (page: Page) => coming(page).getByRole('listitem');
 const card = (page: Page, name: string) => cards(page).filter({ hasText: name });
-const answers = (page: Page, name: string) =>
-  page.getByRole('radiogroup', { name: `Ta réponse pour ${name}` });
+/** The cards of "Plans sans réponse". */
+const waitingCards = (page: Page) => waiting(page).getByRole('listitem');
+/** The four answers of a gig, in one of the two blocks. */
+const answers = (block: Locator, name: string) =>
+  block.getByRole('radiogroup', { name: `Ta réponse pour ${name}` });
 const answerOfMember = (nickname: string, slotId: number) =>
   sql(
     `SELECT answer FROM gigSlotAttendance WHERE gigSlotId = ${slotId} AND memberId = ${memberId(nickname)}`,
   );
 
 test.describe('the gigs to come', () => {
-  test('one list, the nearest first; the alert counts the gigs to answer, and its filter is off', async ({
+  test('the next three gigs, the nearest first, then the way to the others; every gig without an answer under them', async ({
     page,
   }) => {
     const done = addGig('Vide-grenier', { status: 'CONFIRMED', startsOn: day(3) });
     answerOf('Zaza', done.slotId, 'YES');
     addGig('Anniversaire de Margaux', { status: 'ACCEPTED', startsOn: day(10) });
+    const soup = addGig('Fête de la soupe', { startsOn: day(20) });
+    answerOf('Zaza', soup.slotId, 'MAYBE');
     addGig('Fête des Lumières', {
       startsOn: day(40),
       endsOn: day(42),
       slots: ['Vendredi soir', 'Samedi soir'],
     });
-    addGig('Fête de la soupe', { status: 'CANCELLED', startsOn: day(15) });
+    addGig('Marché de Noël', { startsOn: day(50) });
+    addGig('Braderie', { status: 'CANCELLED', startsOn: day(15) });
     addGig('Mariage de Clémence', { status: 'CONFIRMED', startsOn: day(-30) });
     await homeOf(page, 'Zaza');
 
-    await expect(page.getByRole('heading', { level: 2, name: 'Plans à venir' })).toBeVisible();
     await expect(cards(page)).toHaveCount(3);
     await expect(cards(page).nth(0)).toContainText('Vide-grenier');
     await expect(cards(page).nth(1)).toContainText('Anniversaire de Margaux');
-    await expect(cards(page).nth(2)).toContainText('Fête des Lumières');
+    await expect(cards(page).nth(2)).toContainText('Fête de la soupe');
 
-    await expect(page.getByText('2 plans attendent ta réponse')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'N’afficher que ceux-là' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
+    // Every one of them, those the first block does not show included, and how many.
+    await expect(waitingCards(page)).toHaveCount(3);
+    await expect(waitingCards(page).nth(0)).toContainText('Anniversaire de Margaux');
+    await expect(waitingCards(page).nth(1)).toContainText('Fête des Lumières');
+    await expect(waitingCards(page).nth(2)).toContainText('Marché de Noël');
+    await expect(waiting(page).getByText('3 plans', { exact: true })).toBeAttached();
+
     // No hero: none of them is today.
     await expect(page.getByRole('article')).toHaveCount(0);
+
+    await coming(page).getByRole('button', { name: 'Voir les 2 autres plans' }).click();
+    await expect(page).toHaveURL('/gigs');
   });
 
-  test('answering from the home screen lowers the count, and takes the gig out when the filter is on', async ({
+  test('three gigs to come: no way to others; four: the other one', async ({ page }) => {
+    for (const [name, days] of [
+      ['Vide-grenier', 3],
+      ['Carnaval', 8],
+      ['Marché de Noël', 50],
+    ] as const) {
+      addGig(name, { startsOn: day(days) });
+    }
+    await homeOf(page, 'Zaza');
+    await expect(cards(page)).toHaveCount(3);
+    await expect(coming(page).getByRole('button', { name: /^Voir / })).toHaveCount(0);
+
+    addGig('Fête de la soupe', { startsOn: day(20) });
+    await page.reload();
+    await expect(cards(page)).toHaveCount(3);
+    await expect(coming(page).getByRole('button', { name: 'Voir l’autre plan' })).toBeVisible();
+  });
+
+  test('the alert leads to the gigs without an answer, and filters nothing', async ({ page }) => {
+    for (const [name, days] of [
+      ['Vide-grenier', 3],
+      ['Carnaval', 8],
+      ['Fête de la soupe', 20],
+    ] as const) {
+      const { slotId } = addGig(name, { status: 'CONFIRMED', startsOn: day(days) });
+      answerOf('Zaza', slotId, 'YES');
+    }
+    addGig('Marché de Noël', { startsOn: day(50) });
+    addGig('Fête des Lumières', { startsOn: day(60) });
+    await homeOf(page, 'Zaza');
+
+    await expect(page.getByText('2 plans attendent ta réponse')).toBeVisible();
+    await page.getByRole('button', { name: 'Voir ces plans' }).click();
+    const title = page.getByRole('heading', { level: 2, name: 'Plans sans réponse' });
+    await expect(title).toBeFocused();
+    await expect(title).toBeInViewport();
+    await expect(cards(page)).toHaveCount(3);
+    await expect(waitingCards(page)).toHaveCount(2);
+  });
+
+  test('answering in a block saves it, lowers the count, and takes the gig out of the gigs without an answer', async ({
     page,
   }) => {
     const done = addGig('Vide-grenier', { status: 'CONFIRMED', startsOn: day(3) });
     answerOf('Zaza', done.slotId, 'YES');
     const margaux = addGig('Anniversaire de Margaux', { status: 'ACCEPTED', startsOn: day(10) });
     const soup = addGig('Fête de la soupe', { startsOn: day(20) });
-    addGig('Fête des Lumières', {
-      startsOn: day(40),
-      endsOn: day(42),
-      slots: ['Vendredi soir', 'Samedi soir'],
-    });
     await homeOf(page, 'Zaza');
 
     // A gig already answered shows the answer, not the four choices.
     await expect(card(page, 'Vide-grenier')).toContainText('Oui');
-    await expect(answers(page, 'Vide-grenier')).toHaveCount(0);
+    await expect(answers(coming(page), 'Vide-grenier')).toHaveCount(0);
 
-    // Filter off: the answer is saved, the count goes down, the card stays with the answer on it.
-    await expect(page.getByText('3 plans attendent ta réponse')).toBeVisible();
+    // From "Plans à venir": the card stays there with the answer on it, and leaves the other block.
+    await expect(page.getByText('2 plans attendent ta réponse')).toBeVisible();
     await expect(card(page, 'Anniversaire de Margaux')).toContainText('À répondre');
-    await answers(page, 'Anniversaire de Margaux')
+    await answers(coming(page), 'Anniversaire de Margaux')
       .getByRole('radio', { name: 'Peut-être', exact: true })
       .click();
-    await expect(page.getByText('2 plans attendent ta réponse')).toBeVisible();
-    await expect(answers(page, 'Anniversaire de Margaux')).toHaveCount(0);
+    await expect(page.getByText('1 plan attend ta réponse')).toBeVisible();
+    await expect(waitingCards(page)).toHaveCount(1);
+    await expect(answers(coming(page), 'Anniversaire de Margaux')).toHaveCount(0);
     await expect(card(page, 'Anniversaire de Margaux')).toContainText('Peut-être');
     await expect(card(page, 'Anniversaire de Margaux')).not.toContainText('À répondre');
     expect(answerOfMember('Zaza', margaux.slotId)).toBe('MAYBE');
     // The focus follows the card whose choices just left.
     await expect(card(page, 'Anniversaire de Margaux').getByRole('link')).toBeFocused();
 
-    // Filter on: only the gigs to answer, under another title.
-    await page.getByRole('button', { name: 'N’afficher que ceux-là' }).click();
-    await expect(page.getByRole('button', { name: 'N’afficher que ceux-là' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    const title = page.getByRole('heading', { level: 2, name: 'Plans à répondre' });
-    await expect(title).toBeVisible();
-    await expect(cards(page)).toHaveCount(2);
-    await expect(cards(page).nth(0)).toContainText('Fête de la soupe');
-    await expect(cards(page).nth(1)).toContainText('Fête des Lumières');
-
-    // Answering takes the gig out of the list at once.
-    await answers(page, 'Fête de la soupe')
+    // From the gigs without an answer, the last one: the block and the alert leave together.
+    await answers(waiting(page), 'Fête de la soupe')
       .getByRole('radio', { name: 'Non', exact: true })
       .click();
-    await expect(card(page, 'Fête de la soupe')).toHaveCount(0);
-    await expect(page.getByText('1 plan attend ta réponse')).toBeVisible();
-    await expect(cards(page)).toHaveCount(1);
-    expect(answerOfMember('Zaza', soup.slotId)).toBe('NO');
-    await expect(title).toBeFocused();
-
-    // Filter off again: the answered gig is back, with the answer.
-    await page.getByRole('button', { name: 'N’afficher que ceux-là' }).click();
+    await expect(waiting(page)).toHaveCount(0);
+    await expect(page.locator('.AlertCard')).toHaveCount(0);
+    await expect(page.getByText('Tu es à jour, rien à répondre.')).toBeVisible();
     await expect(card(page, 'Fête de la soupe')).toContainText('Non');
-    await expect(cards(page)).toHaveCount(4);
+    expect(answerOfMember('Zaza', soup.slotId)).toBe('NO');
+    await expect(page.getByRole('heading', { level: 2, name: 'Plans à venir' })).toBeFocused();
   });
 
-  test('once nothing waits, the alert leaves with its filter and the member is up to date', async ({
-    page,
-  }) => {
+  test('an answer that does not leave says so, and the gig still waits', async ({ page }) => {
     addGig('Fête de la soupe', { startsOn: day(20) });
-    const done = addGig('Vide-grenier', { status: 'CONFIRMED', startsOn: day(30) });
-    answerOf('Zaza', done.slotId, 'YES');
     await homeOf(page, 'Zaza');
-
-    await page.getByRole('button', { name: 'N’afficher que ceux-là' }).click();
-    await expect(cards(page)).toHaveCount(1);
-    await answers(page, 'Fête de la soupe')
+    await page.route('**/answer', (route) => route.abort());
+    await answers(waiting(page), 'Fête de la soupe')
       .getByRole('radio', { name: 'Oui', exact: true })
       .click();
-
-    await expect(page.getByText('Tu es à jour, rien à répondre.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'N’afficher que ceux-là' })).toHaveCount(0);
-    await expect(page.getByRole('heading', { level: 2, name: 'Plans à venir' })).toBeVisible();
-    await expect(cards(page)).toHaveCount(2);
+    await expect(waiting(page).getByText('Ta réponse n’est pas partie.')).toBeVisible();
+    await expect(waitingCards(page)).toHaveCount(1);
   });
 
   test('a gig with several slots has no answers in place: it opens the gig', async ({ page }) => {
@@ -190,6 +216,7 @@ test.describe('the gigs to come', () => {
     await homeOf(page, 'Zaza');
     await expect(page.getByRole('heading', { name: 'Pas de plan à l’horizon' })).toBeVisible();
     await expect(cards(page)).toHaveCount(0);
+    await expect(waiting(page)).toHaveCount(0);
     await expect(page.getByText('Tu es à jour, rien à répondre.')).toBeVisible();
 
     // An organiser sees their own draft only.
@@ -359,40 +386,46 @@ test.describe('what is new', () => {
 });
 
 test.describe('the latest songs', () => {
-  test('the three songs of the repertoire created last, the latest first; the cross hides them until the app is opened again', async ({
+  test('the songs in progress by name, then the three that entered the repertoire last', async ({
     page,
   }) => {
-    const created = (name: string, status: Parameters<typeof addSong>[1], daysAgo: number) =>
-      sql(
-        `UPDATE song SET createdAt = UTC_TIMESTAMP() - INTERVAL ${daysAgo} DAY WHERE id = ${addSong(name, status)}`,
-      );
-    created('Toxic', 'IN_REPERTOIRE', 30);
-    created('Hey Ya', 'IN_REPERTOIRE', 2);
-    created('Crazy', 'IN_REPERTOIRE', 90);
-    created('The Look', 'IN_REPERTOIRE', 10);
-    // Created last, and not in the repertoire: not one of them.
-    created('Seven Nation', 'PROPOSED', 1);
-    const heyYa = Number(sql("SELECT id FROM song WHERE name = 'Hey Ya'"));
+    const entered = (name: string, on: string | null) => {
+      const id = addSong(name);
+      sql(`UPDATE song SET inRepertoireOn = ${on === null ? 'NULL' : `'${on}'`} WHERE id = ${id}`);
+      return id;
+    };
+    // No day known: after every song that has one, although created last.
+    const look = entered('The Look', day(-10));
+    entered('Crazy', day(-90));
+    entered('Toxic', day(-2));
+    // The same day: the last one created first.
+    entered('Hey Ya', day(-10));
+    entered('Sans date', null);
+    for (const name of ['Rasputin', 'Dreams']) addSong(name, 'IN_PROGRESS');
+    addSong('Seven Nation', 'PROPOSED');
+    addSong('Barbie Girl', 'TEMPORARY');
     addGig('Fête de la soupe', { startsOn: day(20) });
     await homeOf(page, 'Zaza');
 
-    const panel = page.getByRole('region', { name: 'Derniers morceaux au répertoire' });
-    await expect(panel.getByRole('listitem')).toHaveText([/Hey Ya/, /The Look/, /Toxic/]);
+    await expect(
+      latest(page).getByRole('list', { name: 'En montage' }).getByRole('listitem'),
+    ).toHaveText([/Dreams/, /Rasputin/]);
+    await expect(
+      latest(page).getByRole('list', { name: 'Nouveaux au répertoire' }).getByRole('listitem'),
+    ).toHaveText([/Toxic/, /Hey Ya/, /The Look/]);
+    // Not pinned any more, so no cross.
+    await expect(latest(page).getByRole('button')).toHaveCount(0);
+    await latest(page)
+      .getByRole('link', { name: /The Look/ })
+      .click();
+    await expect(page).toHaveURL(`/songs/${look}`);
+  });
 
-    // The cross: gone, and still gone when coming back from another tab.
-    await panel.getByRole('button', { name: 'Fermer' }).click();
-    await expect(panel).toHaveCount(0);
-    await page.getByRole('link', { name: 'Fanfarons' }).click();
-    await expect(page).toHaveURL('/members');
-    await page.getByRole('link', { name: 'Accueil' }).click();
-    await expect(cards(page)).toHaveCount(1);
-    await expect(panel).toHaveCount(0);
-
-    // Nothing was stored: the panel is back when the app is opened again.
-    await page.reload();
-    await expect(panel).toBeVisible();
-    await panel.getByRole('link', { name: /Hey Ya/ }).click();
-    await expect(page).toHaveURL(`/songs/${heyYa}`);
+  test('a group without a song is not shown', async ({ page }) => {
+    addSong('Toxic');
+    await homeOf(page, 'Zaza');
+    await expect(latest(page).getByRole('list', { name: 'Nouveaux au répertoire' })).toBeVisible();
+    await expect(latest(page).getByText('En montage')).toHaveCount(0);
   });
 
   test('no gig to come and an empty repertoire: an empty list, and no panel', async ({ page }) => {
@@ -404,9 +437,7 @@ test.describe('the latest songs', () => {
     await expect(
       page.getByText('Profites-en pour bosser tes morceaux. On te prévient dès qu’un plan tombe.'),
     ).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Derniers morceaux au répertoire' })).toHaveCount(
-      0,
-    );
+    await expect(latest(page)).toHaveCount(0);
     await expect(page.locator('.AlertCard')).toHaveCount(0);
   });
 });
@@ -422,12 +453,10 @@ test('gigs that do not load are said, and asked again with “Réessayer”', as
     page.getByText('Impossible de charger les plans. Vérifie ta connexion, puis réessaie.'),
   ).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('heading', { level: 1, name: 'Salut Zaza !' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Derniers morceaux au répertoire' })).toHaveCount(
-    0,
-  );
+  // The songs do not wait for the gigs.
+  await expect(latest(page)).toBeVisible();
 
   await page.unroute('**/api/gigs');
   await page.getByRole('button', { name: 'Réessayer' }).click();
   await expect(cards(page)).toHaveCount(1);
-  await expect(page.getByRole('region', { name: 'Derniers morceaux au répertoire' })).toBeVisible();
 });
