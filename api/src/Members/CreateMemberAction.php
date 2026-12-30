@@ -40,10 +40,11 @@ final class CreateMemberAction
         $emails = $this->invitations->canSend();
 
         try {
-            [$memberId, $token] = $this->database->transactional(function () use ($values, $me, $emails): array {
+            [$memberId, $token] = $this->database->transactional(function () use ($input, $values, $me, $emails): array {
                 $this->database->insert('member', [
                     ...$this->record->stored($values),
                     'status' => 'INVITED',
+                    'isGuestOnArrival' => (int) ($input->isGuestOnArrival ?? false),
                     'language' => $this->database->fetchOne('SELECT defaultLanguage FROM band WHERE id = 1'),
                     'updatedByMemberId' => $me->id,
                 ]);

@@ -9,6 +9,7 @@ use BrassBand\Gigs\GigInput;
 use BrassBand\Gigs\GigRecord;
 use BrassBand\Gigs\Gigs;
 use BrassBand\Http\ApiError;
+use BrassBand\Gigs\CommentAction;
 use BrassBand\Http\FieldErrors;
 use BrassBand\Install\Languages;
 use BrassBand\Members\MemberInput;
@@ -45,7 +46,7 @@ final class Reprise
         'songs' => ['name', 'originalTitle', 'originalArtist', 'status', 'inRepertoireOn', 'mood', 'positions', 'tiringFor', 'trickyFor', 'bpm', 'durationSeconds', 'versionOn', 'versionNote', 'copyright', 'clipUrl', 'discordChannel', 'spokenNames'],
         'gigs' => ['name', 'startsOn', 'endsOn', 'status', 'meetingTime', 'placeName', 'placeUrl', 'streetAddress', 'postalCode', 'city', 'latitude', 'longitude', 'notes', 'discordChannel', 'organizers', 'costumes'],
         'slots' => ['gigName', 'gigStartsOn', 'position', 'name', 'note', 'costume'],
-        'answers' => ['gigName', 'gigStartsOn', 'slotPosition', 'memberEmail', 'answer'],
+        'answers' => ['gigName', 'gigStartsOn', 'slotPosition', 'memberEmail', 'answer', 'comment'],
     ];
     public const REQUIRED = [
         'members' => ['email', 'nickname', 'firstName', 'lastName', 'instrument'],
@@ -302,8 +303,8 @@ final class Reprise
 
             // A new member is invited, unless they left: kept for the history
             // of answers (decided on 2026-10-24). A member who has a password
-            // changes between the three statuses; one who has none stays
-            // invited unless they left.
+            // changes between the statuses of the file; one who has none stays
+            // invited unless they left, as a guest when the file says so (1.2.0).
             $hasPassword = (bool) ($current['hasPassword'] ?? false);
             $newStatus = $status === 'LEFT' ? 'LEFT' : ($id === null || !$hasPassword ? 'INVITED' : ($status ?? (string) ($current['status'] ?? 'INVITED')));
             if ($id === $this->importerId) {
@@ -311,6 +312,8 @@ final class Reprise
                 $roles = $roles === null ? null : array_values(array_unique([...$roles, Role::ADMIN->value]));
                 $newStatus = (string) ($current['status'] ?? 'ACTIVE');
             }
+
+            $arrival = $newStatus === 'INVITED' && $status !== null ? ['isGuestOnArrival' => (int) ($status === 'GUEST')] : [];
 
             $photo = $this->photo($line, $cell('photo'), (string) $values['nickname']);
             if ($newStatus === 'LEFT') {
@@ -324,7 +327,7 @@ final class Reprise
             $plan[] = [
                 'id' => $id,
                 'email' => $email,
-                'values' => [...$values, 'language' => $language, 'status' => $newStatus],
+                'values' => [...$values, ...$arrival, 'language' => $language, 'status' => $newStatus],
                 'roles' => $roles,
                 'photo' => $photo,
                 // Only a member the reprise adds: loading it twice invites no one again.
@@ -821,6 +824,11 @@ final class Reprise
             if ($answer === null) {
                 $at('answer', $cell('answer') === '' ? 'required' : 'unknownValue', $cell('answer'));
             }
+            $errors = new FieldErrors();
+            $comment = $errors->optionalText('comment', preg_replace('/\s+/u', ' ', $cell('comment')), CommentAction::MAX_LENGTH);
+            if (!$errors->isEmpty()) {
+                $at('comment', 'tooLong');
+            }
             if ($key !== null && ($position === null || !isset($this->gigs[$key]['slots'][$position]))) {
                 $at('slotPosition', 'unknownSlot', $cell('slotPosition') === '' ? '1' : $cell('slotPosition'));
 
@@ -835,7 +843,7 @@ final class Reprise
             }
             $seen["{$key}|{$position}|{$email}"] = true;
             $count['total']++;
-            $plan[] = ['gigKey' => $key, 'position' => $position, 'email' => $email, 'answer' => $answer];
+            $plan[] = ['gigKey' => $key, 'position' => $position, 'email' => $email, 'answer' => $answer, 'comment' => $comment];
         }
 
         return [$plan, $count];

@@ -47,7 +47,7 @@ final class AccessRules
     public const VISITOR_EMAIL_REQUESTS_MINUTES = 60;
 
     // The statuses of a member who can sign in ("current member" in the model).
-    public const SIGN_IN_STATUSES = ['ACTIVE', 'POWER_MEMBER'];
+    public const SIGN_IN_STATUSES = ['ACTIVE', 'POWER_MEMBER', 'GUEST'];
     // The same list, as an SQL "status IN (...)" reads it. Keep the two in step.
-    public const SIGN_IN_STATUSES_SQL = "'ACTIVE', 'POWER_MEMBER'";
+    public const SIGN_IN_STATUSES_SQL = "'ACTIVE', 'POWER_MEMBER', 'GUEST'";
 }

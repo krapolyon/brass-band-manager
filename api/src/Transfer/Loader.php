@@ -100,6 +100,10 @@ final class Loader
             if ($member['roles'] !== null) {
                 Members::replaceRoles($this->database, $this->links, $id, $member['roles'], $this->byMemberId);
             }
+            // A guest rates no song (model/songs.md, entry 3).
+            if ($values['status'] === 'GUEST') {
+                $this->database->delete('memberSong', ['memberId' => $id]);
+            }
             if ($values['status'] === 'LEFT') {
                 // Their access ends, and their photo goes, as when someone leaves in the app.
                 $this->database->delete('memberSession', ['memberId' => $id]);
@@ -257,7 +261,7 @@ final class Loader
     }
 
     /**
-     * @param list<array{gigKey: string, position: int, email: string, answer: string}> $answers
+     * @param list<array{gigKey: string, position: int, email: string, answer: string, comment: string|null}> $answers
      * @param array<string, int> $gigIds
      */
     private function answers(array $answers, array $gigIds): void
@@ -266,9 +270,9 @@ final class Loader
             $gigId = $gigIds[$answer['gigKey']] ?? $this->gigIdOf($answer['gigKey']);
             $slotId = (int) $this->database->fetchOne('SELECT id FROM gigSlot WHERE gigId = ? AND position = ?', [$gigId, $answer['position']]);
             $this->database->executeStatement(
-                'INSERT INTO gigSlotAttendance (gigSlotId, memberId, answer, updatedByMemberId) VALUES (?, ?, ?, ?)
-                 ON DUPLICATE KEY UPDATE answer = VALUES(answer), updatedByMemberId = VALUES(updatedByMemberId)',
-                [$slotId, $this->memberIds[$answer['email']], $answer['answer'], $this->byMemberId],
+                'INSERT INTO gigSlotAttendance (gigSlotId, memberId, answer, comment, updatedByMemberId) VALUES (?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE answer = VALUES(answer), comment = COALESCE(VALUES(comment), comment), updatedByMemberId = VALUES(updatedByMemberId)',
+                [$slotId, $this->memberIds[$answer['email']], $answer['answer'], $answer['comment'], $this->byMemberId],
             );
         }
     }

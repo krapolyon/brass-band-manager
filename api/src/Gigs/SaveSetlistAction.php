@@ -19,8 +19,8 @@ use Psr\Http\Message\ServerRequestInterface;
 // entry 4. Answers the gig.
 //
 // The number is given here, never typed: one more than the highest of the
-// gig. A song is added only while the band plays it (in the repertoire or
-// temporary); one that is already in the setlist stays, whatever it became.
+// gig. A song is added only while the band plays it or is about to (in the
+// repertoire, temporary, or in progress since 1.2.0); one that is already in the setlist stays, whatever it became.
 final class SaveSetlistAction
 {
     public const MAX_SONGS = 100;
@@ -69,7 +69,7 @@ final class SaveSetlistAction
                 $errors->add('songIds', 'tooMany');
             } elseif ($songIds !== []) {
                 $allowed = array_map(intval(...), $this->database->fetchFirstColumn(
-                    "SELECT id FROM song WHERE id IN (?) AND (status IN ('IN_REPERTOIRE', 'TEMPORARY')
+                    "SELECT id FROM song WHERE id IN (?) AND (status IN ('IN_REPERTOIRE', 'TEMPORARY', 'IN_PROGRESS')
                         OR id IN (SELECT songId FROM setlistSong WHERE setlistId = ?))",
                     [array_values(array_unique($songIds)), $setlist['id'] ?? 0],
                     [ArrayParameterType::INTEGER],

@@ -134,7 +134,7 @@ final class Exporter
         $emails = $this->personal->emailsById();
         foreach ($this->database->fetchAllAssociative(
             'SELECT m.id, m.nickname, m.firstName, m.lastName, m.email, m.mobilePhone, m.streetAddress, m.postalCode, m.city,
-                    m.countryCode, m.addressInstructions, m.photoPath, i.name AS instrument, m.passwordHash, m.status, m.language,
+                    m.countryCode, m.addressInstructions, m.photoPath, i.name AS instrument, m.passwordHash, m.status, m.isGuestOnArrival, m.language,
                     second.name AS secondaryInstrument, m.proxyMemberId
              FROM member m JOIN instrument i ON i.id = m.instrumentId
              LEFT JOIN instrument second ON second.id = m.secondaryInstrumentId ORDER BY m.nickname',
@@ -158,6 +158,8 @@ final class Exporter
                 'secondaryInstrument' => $row['secondaryInstrument'],
                 'proxyMemberEmail' => $row['proxyMemberId'] === null ? null : ($emails[(int) $row['proxyMemberId']] ?? null),
                 'status' => $row['status'],
+                // 1.2.0: who an invited member arrives as.
+                'isGuestOnArrival' => (bool) $row['isGuestOnArrival'],
                 'roles' => $this->database->fetchFirstColumn('SELECT role FROM memberRole WHERE memberId = ? ORDER BY role', [$row['id']]),
                 'passwordHash' => $row['passwordHash'],
                 'language' => $row['language'],
@@ -276,7 +278,7 @@ final class Exporter
                     'name' => $slot['name'],
                     'note' => $slot['note'],
                     'costume' => $slot['costume'],
-                    'answers' => array_map(fn (array $answer) => ['memberEmail' => $emails[(int) $answer['memberId']], 'answer' => $answer['answer'], 'instrument' => $answer['instrument']], $this->database->fetchAllAssociative('SELECT a.memberId, a.answer, i.name AS instrument FROM gigSlotAttendance a LEFT JOIN instrument i ON i.id = a.instrumentId WHERE a.gigSlotId = ?', [$slot['id']])),
+                    'answers' => array_map(fn (array $answer) => ['memberEmail' => $emails[(int) $answer['memberId']], 'answer' => $answer['answer'], 'instrument' => $answer['instrument'], 'comment' => $answer['comment']], $this->database->fetchAllAssociative('SELECT a.memberId, a.answer, a.comment, i.name AS instrument FROM gigSlotAttendance a LEFT JOIN instrument i ON i.id = a.instrumentId WHERE a.gigSlotId = ?', [$slot['id']])),
                 ];
             }
             $setlists = [];
