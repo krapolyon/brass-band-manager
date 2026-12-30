@@ -1,5 +1,6 @@
 # Business dictionary — Songs domain
 
+> v1.15 — 2026-12-30 · For 1.2.0, decided by the owner · No change to the tables · A guest does not see the averages of the band either: they are in the card a guest does not have (issue #90)
 > v1.14 — 2026-12-29 · For 1.2.0, decided by the owner · No change to the tables · The latest songs of the home screen: the songs in progress, then the three latest of the repertoire by `inRepertoireOn` (issue #92); a guest rates no song (issue #90); the tracks of a section of several instruments are turned down (issue #87); a song in progress can be added to a setlist, never proposed by the generator (issue #86)
 > v1.13 — 2026-11-08 · For 1.1.0, asked by the owner after a try on beta · No change to the tables · In landscape the reading position is half a measure from the left edge; the MIDI of the Live mode pauses when the phone locks
 > v1.12 — 2026-11-07 · For 1.1.0, decided by the owner · No change to the tables · The parts of the secondary instrument of a member (Members domain) are theirs too
@@ -288,7 +289,7 @@ What a member says of a song: how well they play it (mastery) and how much they 
 
 ### Rules
 - **Each member sets their own levels, and nobody else does**, an admin included.
-- **A guest sets none** (1.2.0, issue #90, decided on 2026-12-29). A member whose status is `GUEST` is not asked what they think of a song: the card "Toi et ce morceau", the message of a song not rated yet and the question asked again after a year are not shown to them, and the API refuses their levels. They still see the averages of the band. The levels of a member who becomes a guest are erased, as when a member leaves; a guest who becomes `ACTIVE` or `POWER_MEMBER` starts without levels.
+- **A guest sets none** (1.2.0, issue #90, decided on 2026-12-29). A member whose status is `GUEST` is not asked what they think of a song: the card "Toi et ce morceau", the message of a song not rated yet and the question asked again after a year are not shown to them, and the API refuses their levels. The averages of the band are shown in that card only, so a guest does not see them (owner, 2026-12-30: the simplest); nothing hides them otherwise. The levels of a member who becomes a guest are erased, as when a member leaves; a guest who becomes `ACTIVE` or `POWER_MEMBER` starts without levels.
 - **The two levels are independent**, and each can be emptied again.
 - **A level is about the song as the member plays it today.** It is kept when the member changes instrument or when the arrangement changes: the member updates it.
 - **The band sees averages, never a person.** For each song and each of the two levels: the average of the current members who answered, and how many answered. No screen and no answer of the API gives the level of a named member to anyone else.
@@ -299,7 +300,7 @@ What a member says of a song: how well they play it (mastery) and how much they 
 ### Access rights
 | Who | View | Set |
 |---|---|---|
-| A current member | Their own levels; for each song, the average and the number of answers of the band | Their own |
+| A current member, not a guest | Their own levels; for each song, the average and the number of answers of the band | Their own |
 | `SONG_MANAGER`, `ADMIN` | The same: no role shows the level of a named member | Their own |
 
 ### Personal data

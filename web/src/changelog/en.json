@@ -5,15 +5,15 @@
     "changes": [
       {
         "kind": "changed",
-        "text": "The home screen was reviewed: the alert leads to the gigs that wait for your answer, the three next gigs come first, and the latest songs are those being learned and the last three to enter the repertoire."
+        "text": "The home screen was reviewed: the new songs no longer cover the gigs, they are at the bottom. The next 3 gigs come first, then the gigs without an answer. As long as some gigs have no answer, an alert leads straight to that section."
       },
       {
         "kind": "added",
-        "text": "In the list of gigs, a gig that waits for your answer is answered from its card, without opening it."
+        "text": "The list of gigs lets you answer a gig directly, without opening it, as on the home screen."
       },
       {
         "kind": "changed",
-        "text": "In the list of gigs, “Annulés” and “Passés” each show their gigs alone, one filter at a time; the past gigs are the ones that took place, the latest first."
+        "text": "In the list of gigs, “Annulés” and “Passés” show only those gigs, one filter at a time; the past gigs are sorted from the latest to the oldest."
       },
       {
         "kind": "changed",
@@ -29,15 +29,15 @@
       },
       {
         "kind": "added",
-        "text": "An overview of the gigs to come (“Vue d’ensemble”), for those who manage gigs: where each one stands, with “Valider” and “Relancer” on the spot."
+        "text": "An overview of the gigs to come (“Vue d’ensemble”), for the board: where each one stands, with “Valider” and “Relancer” on the spot."
       },
       {
         "kind": "added",
-        "text": "A role “Bureau”, for the board of the band: it manages gigs."
+        "text": "A role “Bureau” (the board): it allows managing the gigs."
       },
       {
         "kind": "added",
-        "text": "A status “Guest”, for who comes now and then: no reminder, out of the directory and of who comes by default, no rating of songs. Someone can be invited as a guest."
+        "text": "A status “Guest”, in line with the statutes of the band: no reminder to answer, out of the directory and of who comes by default, no rating of songs."
       },
       {
         "kind": "added",
@@ -49,7 +49,7 @@
       },
       {
         "kind": "changed",
-        "text": "The Live mode follows the light or dark appearance you chose, to be read in the sun."
+        "text": "The Live mode follows the light or dark appearance."
       },
       {
         "kind": "fixed",

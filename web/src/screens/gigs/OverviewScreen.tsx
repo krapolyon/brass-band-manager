@@ -86,23 +86,31 @@ export function OverviewScreen() {
 
   const gigs = overview.data;
 
-  const answersText = (gig: GigOverview) => {
-    const only = gig.slots.length === 1 ? gig.slots[0] : undefined;
-    const pending =
-      gig.pendingCount === 0
-        ? t('gigs.overview.allAnswered')
-        : t(only ? 'gigs.overview.pending' : 'gigs.overview.pendingSomewhere', {
-            count: gig.pendingCount,
-          });
-    return [
-      only && t('gigs.whoComes.yesOf', { yes: only.yesCount, count: only.memberCount }),
-      pending,
-      gig.remindedAt &&
-        gig.pendingCount > 0 &&
-        t('gigs.overview.reminded', { day: shortDay(new Date(gig.remindedAt), i18n.language) }),
-    ]
-      .filter(Boolean)
-      .join(' · ');
+  // Where the answers stand: one line, or one per slot when there are several,
+  // each with its own counts. The reminder is that of the gig.
+  const answerLines = (gig: GigOverview) => {
+    const reminded =
+      gig.remindedAt && gig.pendingCount > 0
+        ? shortDay(new Date(gig.remindedAt), i18n.language)
+        : null;
+    const isSingle = gig.slots.length === 1;
+    const lines: { key: string | number; text: string }[] = gig.slots.map((slot) => ({
+      key: slot.id,
+      text: [
+        !isSingle && slot.name,
+        t('gigs.whoComes.yesOf', { yes: slot.yesCount, count: slot.memberCount }),
+        slot.pendingCount === 0
+          ? t('gigs.overview.allAnswered')
+          : t('gigs.overview.pending', { count: slot.pendingCount }),
+        isSingle && reminded && t('gigs.overview.reminded', { day: reminded }),
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    }));
+    if (!isSingle && reminded) {
+      lines.push({ key: 'reminded', text: t('gigs.overview.remindedOn', { day: reminded }) });
+    }
+    return lines;
   };
 
   const playableChip = (gig: GigOverview) => {
@@ -183,7 +191,7 @@ export function OverviewScreen() {
                       {playableChip(gig)}
                     </>
                   }
-                  answers={answersText(gig)}
+                  answers={answerLines(gig)}
                   actions={
                     (canConfirm || gig.pendingCount > 0) && (
                       <>

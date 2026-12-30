@@ -81,7 +81,9 @@ test('the board opens it from the list: every gig to come, the nearest first, wi
 
   await expect(rows(page).nth(2)).toContainText('· 2 présences');
   await expect(rows(page).nth(2)).toContainText('Jouable sur 1 présence');
-  await expect(rows(page).nth(2)).toContainText('4 n’ont pas répondu partout');
+  // One line per slot, each with its own counts.
+  await expect(rows(page).nth(2)).toContainText('Vendredi soir · 3 oui sur 4 · 1 sans réponse');
+  await expect(rows(page).nth(2)).toContainText('Samedi soir · 0 oui sur 4 · 4 sans réponse');
 
   // The row opens the gig; the way back leads to the list.
   await rows(page).nth(1).getByRole('link', { name: 'Anniversaire de Margaux' }).click();
@@ -138,6 +140,26 @@ test('“Relancer” reminds who has not answered, and the row says when', async
   expect(sql(`SELECT remindedAt IS NOT NULL FROM gig WHERE id = ${gigId}`)).toBe('1');
 });
 
+test('with several slots, “Relancer” is said once, under the lines of the slots', async ({
+  page,
+}) => {
+  const { slotIds } = addGig('Fête des Lumières', {
+    startsOn: day(40),
+    endsOn: day(41),
+    slots: ['Vendredi soir', 'Samedi soir'],
+  });
+  for (const nickname of ['Jibé', 'Zaza', 'Riton', 'Bubu']) {
+    answerOf(nickname, slotIds[0] as number, 'YES');
+  }
+  await asMember(page, 'Bubu');
+  await page.goto('/gigs/overview');
+  const gig = row(page, 'Fête des Lumières');
+  await expect(gig).toContainText('Vendredi soir · 4 oui sur 4 · tout le monde a répondu');
+  await gig.getByRole('button', { name: 'Relancer pour Fête des Lumières' }).click();
+  await expect(gig.getByText(/^Dernière relance\s: /)).toHaveCount(1);
+  await expect(gig.getByText(/^Samedi soir · 0 oui sur 4 · 4 sans réponse$/)).toBeVisible();
+});
+
 test('a member without the right is told so, and gets no gig', async ({ page }) => {
   addGig('Fête de la soupe', { startsOn: day(20) });
   await asMember(page, 'Zaza');
@@ -154,7 +176,10 @@ test('nothing to come: said, with no row', async ({ page }) => {
 });
 
 test('at 200 %, the rows wrap; on a wide window they stop at 600', async ({ page }) => {
-  addGig('Marché de Noël de Saint-Genis-Laval', { startsOn: day(20) });
+  addGig('Marché de Noël de Saint-Genis-Laval', {
+    startsOn: day(20),
+    slots: ['Vendredi soir sur la place', 'Samedi après-midi en déambulation'],
+  });
   await asMember(page, 'Bubu');
   await textSizeOfDevice(page, 200);
   await page.goto('/gigs/overview');

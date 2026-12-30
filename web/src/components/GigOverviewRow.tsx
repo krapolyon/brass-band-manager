@@ -10,8 +10,11 @@ type Props = {
   to: string;
   /** The Chips: the status, and whether it is playable. */
   chips: ReactNode;
-  /** Figma: "Answers": "12 oui sur 24 · 3 sans réponse". */
-  answers: string;
+  /**
+   * Figma: "Answers": "12 oui sur 24 · 3 sans réponse". One line for a gig of
+   * one slot; with several, one line per slot, then the last reminder.
+   */
+  answers: { key: string | number; text: string }[];
   /** "Valider" and "Relancer", each shown while it has something to do. */
   actions?: ReactNode;
   link?: Ref<HTMLAnchorElement>;
@@ -27,7 +30,11 @@ export function GigOverviewRow({ when, name, to, chips, answers, actions, link }
       </Link>
       <p className="GigOverviewRow-when textCaption">{when}</p>
       <div className="GigOverviewRow-chips">{chips}</div>
-      <p className="textCaption">{answers}</p>
+      {answers.map(({ key, text }) => (
+        <p key={key} className="textCaption">
+          {text}
+        </p>
+      ))}
       {actions && <div className="GigOverviewRow-actions">{actions}</div>}
     </li>
   );
