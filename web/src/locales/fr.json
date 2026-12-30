@@ -446,23 +446,33 @@
   "directory": {
     "all_one": "1 fanfaron. Touche une tête pour l’appeler, lui écrire ou passer la voir.",
     "all_other": "{{count}} fanfarons, de A à Z. Touche une tête pour l’appeler, lui écrire ou passer la voir.",
-    "withPowerMembers_one": "1 fanfaron, power members compris.",
-    "withPowerMembers_other": "{{count}} fanfarons, power members compris.",
     "mySection_one": "Ton pupitre, {{section}} : toi, et c’est tout.",
     "mySection_other": "Ton pupitre, {{section}} : {{count}} fanfarons, toi compris.",
     "filterMySection": "Mon pupitre",
-    "filterPowerMembers": "Power members",
-    "filterGuests": "Guests",
+    "mySectionWithoutMe_one": "Ton pupitre, {{section}} : 1 fanfaron.",
+    "mySectionWithoutMe_other": "Ton pupitre, {{section}} : {{count}} fanfarons.",
+    "mySectionOnly": "Ton pupitre, {{section}} : {{members}}",
+    "filter": {
+      "ACTIVE": "Actifs",
+      "POWER_MEMBER": "Power members",
+      "GUEST": "Guests"
+    },
+    "only": {
+      "ACTIVE_one": "1 fanfaron, sans les power members ni les guests.",
+      "ACTIVE_other": "{{count}} fanfarons, sans les power members ni les guests.",
+      "POWER_MEMBER_zero": "Pas de power member pour l’instant.",
+      "POWER_MEMBER_one": "1 power member.",
+      "POWER_MEMBER_other": "{{count}} power members.",
+      "GUEST_zero": "Pas de guest pour l’instant.",
+      "GUEST_one": "1 guest.",
+      "GUEST_other": "{{count}} guests."
+    },
     "manage": "Gérer",
     "call": "Appeler",
     "write": "Écrire",
     "goThere": "Y aller",
     "allWithPointer_one": "1 fanfaron. Clique sur une tête pour l’appeler, lui écrire ou passer la voir.",
-    "allWithPointer_other": "{{count}} fanfarons, de A à Z. Clique sur une tête pour l’appeler, lui écrire ou passer la voir.",
-    "withGuests_one": "1 fanfaron, guests compris.",
-    "withGuests_other": "{{count}} fanfarons, guests compris.",
-    "withBoth_one": "1 fanfaron, power members et guests compris.",
-    "withBoth_other": "{{count}} fanfarons, power members et guests compris."
+    "allWithPointer_other": "{{count}} fanfarons, de A à Z. Clique sur une tête pour l’appeler, lui écrire ou passer la voir."
   },
   "theme": {
     "brass": "Laiton",
@@ -1945,6 +1955,7 @@
       "remindFailed": "La relance n’est pas partie. Réessaie dans un instant.",
       "title": "Qui vient",
       "titleFor": "Qui vient · {{slot}}",
+      "comments": "Commentaires",
       "yesCount_one": "{{count}} oui",
       "yesCount_other": "{{count}} oui",
       "yesCount_zero": "0 oui",

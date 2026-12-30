@@ -28,9 +28,12 @@ function mapsAddress(place: string): string {
   return `https://www.openstreetmap.org/search?query=${query}`;
 }
 
+const statusFilters = ['ACTIVE', 'POWER_MEMBER', 'GUEST'] as const;
+
 // Figma: Members / Directory, and the member sheet opened from a card. The
-// directory of the band: active members by default, in alphabetical order of
-// the nickname. Three filters, all off when the screen opens
+// directory of the band: active and power members by default, in alphabetical
+// order of the nickname. A filter on the status shows that status alone, one
+// at a time; "Mon pupitre" adds up with it. All are off when the screen opens
 // (model/members.md, "Display").
 export function DirectoryScreen() {
   const { t, i18n } = useTranslation();
@@ -39,8 +42,7 @@ export function DirectoryScreen() {
   const members = useMembers();
   const sections = useSections();
   const [isMySection, setMySection] = useState(false);
-  const [withPowerMembers, setPowerMembers] = useState(false);
-  const [withGuests, setGuests] = useState(false);
+  const [status, setStatus] = useState<(typeof statusFilters)[number] | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
 
   const instruments = instrumentsOf(sections.data);
@@ -51,11 +53,10 @@ export function DirectoryScreen() {
   // Who manages members also receives the invited members and those who
   // left: they never appear in the directory.
   const shown = (members.data ?? [])
-    .filter(
-      (member) =>
-        member.status === 'ACTIVE' ||
-        (withPowerMembers && member.status === 'POWER_MEMBER') ||
-        (withGuests && member.status === 'GUEST'),
+    .filter((member) =>
+      status
+        ? member.status === status
+        : member.status === 'ACTIVE' || member.status === 'POWER_MEMBER',
     )
     .filter((member) => !isMySection || instrumentOf(member)?.sectionId === mySection?.sectionId)
     .sort((a, b) => a.nickname.localeCompare(b.nickname, i18n.language));
@@ -63,20 +64,23 @@ export function DirectoryScreen() {
 
   // "Touche une tête" with a finger, "Clique sur une tête" with a mouse.
   const hasPointer = window.matchMedia('(pointer: fine)').matches;
-  const subtitle = members.isSuccess
-    ? isMySection
-      ? t('directory.mySection', { count: shown.length, section: mySection?.sectionName ?? '' })
-      : withPowerMembers || withGuests
-        ? t(
-            withPowerMembers && withGuests
-              ? 'directory.withBoth'
-              : withGuests
-                ? 'directory.withGuests'
-                : 'directory.withPowerMembers',
-            { count: shown.length },
-          )
-        : t(hasPointer ? 'directory.allWithPointer' : 'directory.all', { count: shown.length })
-    : undefined;
+  const isMeShown = shown.some((member) => member.id === me?.id);
+  const count = shown.length;
+  const subtitle = !members.isSuccess
+    ? undefined
+    : isMySection
+      ? status
+        ? t('directory.mySectionOnly', {
+            section: mySection?.sectionName ?? '',
+            members: t(`directory.only.${status}`, { count }),
+          })
+        : t(isMeShown ? 'directory.mySection' : 'directory.mySectionWithoutMe', {
+            count,
+            section: mySection?.sectionName ?? '',
+          })
+      : status
+        ? t(`directory.only.${status}`, { count })
+        : t(hasPointer ? 'directory.allWithPointer' : 'directory.all', { count });
 
   return (
     <>
@@ -101,12 +105,15 @@ export function DirectoryScreen() {
             <FilterChip pressed={isMySection} onChange={setMySection}>
               {t('directory.filterMySection')}
             </FilterChip>
-            <FilterChip pressed={withPowerMembers} onChange={setPowerMembers}>
-              {t('directory.filterPowerMembers')}
-            </FilterChip>
-            <FilterChip pressed={withGuests} onChange={setGuests}>
-              {t('directory.filterGuests')}
-            </FilterChip>
+            {statusFilters.map((one) => (
+              <FilterChip
+                key={one}
+                pressed={status === one}
+                onChange={(pressed) => setStatus(pressed ? one : null)}
+              >
+                {t(`directory.filter.${one}`)}
+              </FilterChip>
+            ))}
           </>
         }
       >
