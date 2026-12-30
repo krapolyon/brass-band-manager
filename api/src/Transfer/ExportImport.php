@@ -425,7 +425,7 @@ final class ExportImport
             }
             $status = (string) ($member['status'] ?? '');
             $hash = $text('passwordHash');
-            if (!in_array($status, ['INVITED', 'ACTIVE', 'POWER_MEMBER', 'LEFT'], true)) {
+            if (!in_array($status, ['INVITED', 'ACTIVE', 'POWER_MEMBER', 'GUEST', 'LEFT'], true)) {
                 $at('status', 'unknownValue', $status);
                 continue;
             }
@@ -434,12 +434,16 @@ final class ExportImport
                 $at('passwordHash', 'invalid');
                 continue;
             }
+            // Who an invited member arrives as (1.2.0): as the file says, or as
+            // the status it gives to someone who has no password yet.
+            $isGuestOnArrival = $status === 'INVITED' && ($member['isGuestOnArrival'] ?? false) === true;
             // Without a password a member is invited, or has left.
             if ($hash === null && in_array($status, AccessRules::SIGN_IN_STATUSES, true)) {
+                $isGuestOnArrival = $status === 'GUEST';
                 $status = 'INVITED';
             }
             $language = $text('language') ?? '';
-            $values = [...$values, 'status' => $status, 'passwordHash' => $hash, 'language' => Languages::isAvailable($language) ? $language : Languages::DEFAULT, 'updatedByMemberId' => $this->importerId];
+            $values = [...$values, 'status' => $status, 'isGuestOnArrival' => (int) $isGuestOnArrival, 'passwordHash' => $hash, 'language' => Languages::isAvailable($language) ? $language : Languages::DEFAULT, 'updatedByMemberId' => $this->importerId];
 
             $isNew = $id === null;
             $previousPhoto = $id === null ? null : $this->database->fetchOne('SELECT photoPath FROM member WHERE id = ?', [$id]);
@@ -463,6 +467,10 @@ final class ExportImport
                 $count['updated']++;
             }
             $count['total']++;
+            // A guest rates no song (model/songs.md, entry 3).
+            if ($status === 'GUEST') {
+                $this->database->delete('memberSong', ['memberId' => $id]);
+            }
             $roles = [];
             foreach (array_unique((array) ($member['roles'] ?? [])) as $role) {
                 if (Role::tryFrom((string) $role) === null) {
@@ -655,6 +663,10 @@ final class ExportImport
                     $at('levels', 'unknownMember', (string) ($level['memberEmail'] ?? ''));
                     continue;
                 }
+                // A guest rates no song (1.2.0): levels given before are not brought back.
+                if ($this->database->fetchOne('SELECT status FROM member WHERE id = ?', [$memberId]) === 'GUEST') {
+                    continue;
+                }
                 $this->insert('memberSong', [
                     'memberId' => $memberId,
                     'songId' => $id,
@@ -812,7 +824,14 @@ final class ExportImport
                             continue;
                         }
                     }
-                    $this->insert('gigSlotAttendance', ['gigSlotId' => $slotIds[$position], 'memberId' => $memberId, 'answer' => $answer['answer'], 'instrumentId' => $instrumentId, 'updatedByMemberId' => $this->importerId], $file, 'answers', (string) ($answer['memberEmail'] ?? ''));
+                    // What they left with it (1.2.0), checked as the app does.
+                    $errors = new FieldErrors();
+                    $comment = $errors->optionalText('comment', is_string($answer['comment'] ?? null) ? $answer['comment'] : null, \BrassBand\Gigs\CommentAction::MAX_LENGTH);
+                    if (!$errors->isEmpty()) {
+                        $at('answers', 'tooLong', (string) ($answer['memberEmail'] ?? ''));
+                        continue;
+                    }
+                    $this->insert('gigSlotAttendance', ['gigSlotId' => $slotIds[$position], 'memberId' => $memberId, 'answer' => $answer['answer'], 'instrumentId' => $instrumentId, 'comment' => $comment, 'updatedByMemberId' => $this->importerId], $file, 'answers', (string) ($answer['memberEmail'] ?? ''));
                 }
             }
             // A gig always has a slot (Gigs domain, "Slots").

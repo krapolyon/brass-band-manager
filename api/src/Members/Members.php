@@ -22,7 +22,7 @@ final class Members
     // and the preferences are not here, and a column added to the table is
     // never sent by accident.
     private const COLUMNS = 'id, nickname, firstName, lastName, email, mobilePhone, streetAddress,
-        postalCode, city, countryCode, addressInstructions, instrumentId, secondaryInstrumentId, status, photoPath';
+        postalCode, city, countryCode, addressInstructions, instrumentId, secondaryInstrumentId, status, isGuestOnArrival, photoPath';
 
     public function __construct(
         private readonly Connection $database,
@@ -164,9 +164,9 @@ final class Members
             'SELECT m.id
              FROM member m
              JOIN memberRole r ON r.memberId = m.id
-             WHERE r.role = ? AND m.status IN (?, ?)
+             WHERE r.role = ? AND m.status IN (' . AccessRules::SIGN_IN_STATUSES_SQL . ')
              FOR UPDATE',
-            [Role::ADMIN->value, ...AccessRules::SIGN_IN_STATUSES],
+            [Role::ADMIN->value],
         );
 
         return array_map(intval(...), $ids);
@@ -218,8 +218,12 @@ final class Members
             $id = (int) $member['id'];
             $member['photoUrl'] = PhotoStore::url($id, $member['photoPath']);
             unset($member['photoPath']);
+            // "Arrive comme" is a matter of the invitation: for who manages members only.
+            $isGuestOnArrival = (bool) $member['isGuestOnArrival'];
+            unset($member['isGuestOnArrival']);
             $member['roles'] = $roles[$id] ?? [];
             if ($viewer->can(Permission::MANAGE_MEMBERS)) {
+                $member['isGuestOnArrival'] = $isGuestOnArrival;
                 $link = $links[$id] ?? null;
                 $member['hasPendingPasswordLink'] = $link !== null;
                 $member['passwordLinkExpiresAt'] = $link === null ? null : (string) $link['expiresAt'];

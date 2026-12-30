@@ -41,7 +41,7 @@ final class DictationAction
             $this->database->transactional(function () use ($songId, $input, $me): void {
                 $song = $this->songs->row($songId, lock: true);
                 // Only a song a setlist can hold is dictated.
-                if (!in_array($song['status'], [SongStatus::IN_REPERTOIRE->value, SongStatus::TEMPORARY->value], true)) {
+                if (!in_array($song['status'], [SongStatus::IN_REPERTOIRE->value, SongStatus::TEMPORARY->value, SongStatus::IN_PROGRESS->value], true)) {
                     throw new ApiError(409, 'songNotPlayed');
                 }
                 $this->spokenNames->give($song, $input->phrase, moves: true, byMemberId: $me->id);

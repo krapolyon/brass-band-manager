@@ -17,15 +17,16 @@ use Psr\Http\Message\ServerRequestInterface;
 
 // PUT /api/members/{id}/status: moves a member along their life cycle. Asks
 // for MANAGE_MEMBERS. The table below is the one of model/members.md, "Life
-// cycle"; INVITED becomes ACTIVE only by the member using their password
+// cycle"; INVITED becomes ACTIVE or GUEST only by the member using their password
 // link, never from here.
 final class ChangeStatusAction
 {
     // Status => the statuses it can be changed to by hand.
     private const TRANSITIONS = [
         'INVITED' => [],
-        'ACTIVE' => ['POWER_MEMBER', 'LEFT'],
-        'POWER_MEMBER' => ['ACTIVE', 'LEFT'],
+        'ACTIVE' => ['POWER_MEMBER', 'GUEST', 'LEFT'],
+        'POWER_MEMBER' => ['ACTIVE', 'GUEST', 'LEFT'],
+        'GUEST' => ['ACTIVE', 'POWER_MEMBER', 'LEFT'],
         'LEFT' => ['INVITED'],
     ];
 
@@ -61,6 +62,7 @@ final class ChangeStatusAction
             return match ($next) {
                 'LEFT' => [$this->leave($target['id'], $target['photoPath'], $admins, $me), null],
                 'INVITED' => [null, $this->comeBack($target['id'], $me)],
+                'GUEST' => [null, $this->becomeGuest($target['id'], $me)],
                 default => [null, $this->set($target['id'], ['status' => $next], $me)],
             };
         });
@@ -124,6 +126,17 @@ final class ChangeStatusAction
         $this->links->cancel($memberId);
 
         return $photoPath;
+    }
+
+    // The member now comes from time to time only: they rate no song, so what
+    // they said of each one goes (model/songs.md, "A guest sets none"). Their
+    // roles, their sessions and their password stay.
+    private function becomeGuest(int $memberId, CurrentMember $me): null
+    {
+        $this->set($memberId, ['status' => 'GUEST'], $me);
+        $this->database->delete('memberSong', ['memberId' => $memberId]);
+
+        return null;
     }
 
     // The member comes back: invited again, with a new password link whose
